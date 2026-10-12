@@ -1,949 +1,1636 @@
-// app/dashboard/index.tsx
-import React, { useEffect, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  ActivityIndicator,
-  Dimensions,
-  Alert,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { WebView } from "react-native-webview";
-import { router } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import Colors from "../../constants/colors";
+// screens/DashboardScreen.tsx
+// UI REDESIGN + AdMob Rewarded Ad integration. Adsterra/WebView ad flow fully removed.
 
-const BASE_URL = "http://10.176.157.57:8000";
-const ADSTERRA_URL =
-  "https://www.effectivecpmnetwork.com/mbr662pg?key=da5ea0b2f2e8ff55604984e449467343";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+    ActivityIndicator,
+    Alert,
+    Animated,
+    Dimensions,
+    Linking,
+    Modal,
+    Platform,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import ApiService from '../../utils/api';
+import {
+    AdEventType,
+    RewardedAd,
+    RewardedAdEventType,
+    TestIds,
+} from 'react-native-google-mobile-ads';
+import SpinWheelModal from '../../components/SpinWheelModal';
+import AuthService from "../../utils/auth";
+
+import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+// Try to import AdHelper, fallback if fails
+let AdHelper: any;
+try {
+    const module = require("../utils/adHelper");
+    AdHelper = module.AdHelper || module.default;
+} catch (error) {
+    console.log("AdHelper import failed, using fallback");
+    AdHelper = null;
+}
+
+const BASE_URL = "https://adsdraw.in";
+
+// dev only — switch to your real unit before production (use __DEV__ check)
+const adUnitId = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-2829094250438709/7999410522';
+
+// ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
+const T = {
+    bg: "#09090B",
+    bgCard: "#111114",
+    glass: "rgba(255,255,255,0.04)",
+    glassBorder: "rgba(255,255,255,0.09)",
+    green: "#9BE22D",
+    greenGlow: "#B8FF3D",
+    greenDim: "rgba(155,226,45,0.15)",
+    purple: "#8B5CF6",
+    purpleDim: "rgba(139,92,246,0.15)",
+    blue: "#3B82F6",
+    blueDim: "rgba(59,130,246,0.15)",
+    gold: "#F5C451",
+    goldDim: "rgba(245,196,81,0.15)",
+    red: "#FF5C5C",
+    white: "#FFFFFF",
+    textSec: "#B5B5B5",
+    textMuted: "#707070",
+    divider: "rgba(255,255,255,0.07)",
+};
 
 export default function DashboardScreen() {
-  // User data state
-  const [userName, setUserName] = useState("Rahul");
-  const [walletBalance, setWalletBalance] = useState(125.6);
-  const [totalEarnings, setTotalEarnings] = useState(3840);
-  const [streak, setStreak] = useState(12);
-  const [todayPick, setTodayPick] = useState<number | null>(42);
-  const [previousWinning, setPreviousWinning] = useState(67);
-  const [entryStatus, setEntryStatus] = useState<"submitted" | "pending" | "not_played">("submitted");
-  const [isEligible, setIsEligible] = useState(true);
-  const [refCode, setRefCode] = useState("RAHULX42AD");
-  const [refEarnings, setRefEarnings] = useState(60);
-  const [refCount, setRefCount] = useState(12);
+    // ─── ADMOB REWARDED AD ─────────────────────────────────────────────────────
+    const rewardedAdRef = useRef<RewardedAd | null>(null);
+    const [adReady, setAdReady] = useState(false);
+    const [loadingAd, setLoadingAd] = useState(false);
+    const [pendingShow, setPendingShow] = useState(false);
 
-  // Ad modal
-  const [adModalVisible, setAdModalVisible] = useState(false);
-  const [adCountdown, setAdCountdown] = useState(30);
-  const [adCompleted, setAdCompleted] = useState(false);
-  const [adLoading, setAdLoading] = useState(true);
+    // ─── STATE (ORIGINAL BUSINESS STATE) ───────────────────────────────────────
+    const [comingSoonVisible, setComingSoonVisible] = useState(false);
+    const [spinModalVisible, setSpinModalVisible] = useState(false);
+    const [prizePool, setPrizePool] = useState();
+    const [userName, setUserName] = useState("");
+    const [userEmail, setUserEmail] = useState("");
+    const [walletBalance, setWalletBalance] = useState();
+    const [totalEarnings, setTotalEarnings] = useState();
+    const [streak, setStreak] = useState();
+    const [longestStreak, setLongestStreak] = useState();
+    const [totalPlays, setTotalPlays] = useState();
+    const [totalWins, setTotalWins] = useState();
+    const [todayPick, setTodayPick] = useState<number | null>();
+    const [previousWinning, setPreviousWinning] = useState();
+    const [entryStatus, setEntryStatus] = useState<"submitted" | "pending" | "not_played">("not_played");
+    const [refCode, setRefCode] = useState("");
+    const [refEarnings, setRefEarnings] = useState();
+    const [refCount, setRefCount] = useState();
+    const [userId, setUserId] = useState<number | null>(null);
+    const [winnerPopupVisible, setWinnerPopupVisible] = useState(false);
+    const [winnerAnnouncement, setWinnerAnnouncement] = useState(null);
+    const [showLeaderboard, setShowLeaderboard] = useState(false);
 
-  // Fetch user data from backend
-  const fetchDashboardData = useCallback(async () => {
-    try {
-      const token = await AsyncStorage.getItem("accessToken");
-      if (!token) {
-        router.replace("/auth/login");
-        return;
-      }
+    const [adCompleted, setAdCompleted] = useState(false);
 
-      // Fetch wallet data
-      const walletRes = await fetch(`${BASE_URL}/api/wallet/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const walletData = await walletRes.json();
-      if (walletData.success) {
-        setWalletBalance(walletData.wallet.available_balance);
-        setTotalEarnings(walletData.wallet.total_earnings);
-        setStreak(walletData.stats.current_streak);
-        // set entry status etc. from other endpoints if available
-      }
+    const [adsWatchedToday, setAdsWatchedToday] = useState(0);
+    const [canWatchAd, setCanWatchAd] = useState(true);
+    const [adLimitModalVisible, setAdLimitModalVisible] = useState(false);
+    const [checkingAdLimit, setCheckingAdLimit] = useState(false);
+    const [dailyLimit, setDailyLimit] = useState(2);
+    const [extraPicksRemaining, setExtraPicksRemaining] = useState(0);
+    const [extraAdsRequired, setExtraAdsRequired] = useState(0);
+    const [extraAdsWatched, setExtraAdsWatched] = useState(0);
 
-      // Fetch user profile
-      const profileRes = await fetch(`${BASE_URL}/api/auth/profile/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const profileData = await profileRes.json();
-      if (profileData.status === "success") {
-        const user = profileData.user;
-        setUserName(user.first_name || user.username);
-        setRefCode(user.referral_id);
-        // Referral data could be fetched from /api/referral-stats/
-      }
-    } catch (error) {
-      console.log("Fetch error", error);
-      // Fallback to mock data if backend unreachable
-    }
-  }, []);
+    const [dashboardLoading, setDashboardLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+    const [recentWinners, setRecentWinners] = useState<Array<{
+        initials: string;
+        name: string;
+        number: number;
+        amount: number;
+    }>>([]);
 
-  // Ad modal handlers
-  const openAdModal = () => {
-    setAdModalVisible(true);
-    setAdCountdown(30);
-    setAdCompleted(false);
-    setAdLoading(true);
-  };
+    const [supportModalVisible, setSupportModalVisible] = useState(false);
+    const [supportEmail, setSupportEmail] = useState("");
+    const [supportMessage, setSupportMessage] = useState("");
+    const [supportLoading, setSupportLoading] = useState(false);
 
-  const handleAdLoadEnd = () => {
-    setAdLoading(false);
-    // Start countdown only after load
-    const timer = setInterval(() => {
-      setAdCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleAdComplete();
-          return 0;
+    const [closingTimer, setClosingTimer] = useState({ hours: 0, minutes: 0, seconds: 0 });
+    const closingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    // ─── SIDEBAR STATE ────────────────────────────────────────────────────────
+    const [sidebarVisible, setSidebarVisible] = useState(false);
+    // ─── MORE MENU STATE ────────────────────────────────────────────────
+    const [moreMenuVisible, setMoreMenuVisible] = useState(false);
+
+    // ─── ANIMATIONS ───────────────────────────────────────────────────────────
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(30)).current;
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const sidebarAnim = useRef(new Animated.Value(-SCREEN_WIDTH * 0.78)).current;
+    const overlayAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        Animated.parallel([
+            Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+            Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
+        ]).start();
+
+        // Pulse for CTA button
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, { toValue: 1.03, duration: 900, useNativeDriver: true }),
+                Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+            ])
+        ).start();
+    }, []);
+
+    // ─── SIDEBAR OPEN / CLOSE ─────────────────────────────────────────────────
+    const openSidebar = () => {
+        setSidebarVisible(true);
+        Animated.parallel([
+            Animated.timing(sidebarAnim, { toValue: 0, duration: 280, useNativeDriver: true }),
+            Animated.timing(overlayAnim, { toValue: 1, duration: 280, useNativeDriver: true }),
+        ]).start();
+    };
+    const closeSidebar = () => {
+        Animated.parallel([
+            Animated.timing(sidebarAnim, { toValue: -SCREEN_WIDTH * 0.78, duration: 240, useNativeDriver: true }),
+            Animated.timing(overlayAnim, { toValue: 0, duration: 240, useNativeDriver: true }),
+        ]).start(() => setSidebarVisible(false));
+    };
+
+    // ─── CLOSING TIMER (NOW IN INDIAN STANDARD TIME) ──────────────────────────
+    useEffect(() => {
+
+        const updateClosingTimer = () => {
+            const now = new Date();
+
+            const target = new Date();
+            target.setHours(17, 0, 0, 0);
+
+            if (now >= target) {
+                target.setDate(target.getDate() + 1);
+            }
+
+            const diff = target.getTime() - now.getTime();
+
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+            setClosingTimer({
+                hours,
+                minutes,
+                seconds,
+            });
+        };
+
+        updateClosingTimer();
+        closingInterval.current = setInterval(updateClosingTimer, 1000);
+        return () => { if (closingInterval.current) clearInterval(closingInterval.current); };
+    }, []);
+
+    // ─── ALL ORIGINAL FETCH / BUSINESS LOGIC (UNCHANGED) ─────────────────────
+    const fetchDashboardData = useCallback(async () => {
+        try {
+            try {
+                const prizeResponse = await ApiService.get(`/api/prize-pool/`);
+                if (prizeResponse.ok) {
+                    const prizeData = await prizeResponse.json();
+                    setPrizePool(prizeData.prize_pool || 0);
+                }
+            } catch (error) { console.log("Prize pool fetch error:", error); }
+
+            let statsData = null;
+            if (AdHelper && AdHelper.getDashboardStats) {
+                try { statsData = await AdHelper.getDashboardStats(); } catch (error) { console.log("AdHelper failed"); }
+            }
+            if (!statsData) {
+                const response = await ApiService.get(`/api/dashboard/stats/`);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                statsData = await response.json();
+            }
+            if (statsData) {
+                setUserId(statsData.user_id);
+                setUserName(statsData.first_name || statsData.username || "");
+                setUserEmail(statsData.email || "");
+                setWalletBalance(parseFloat(statsData.wallet_balance) || 0);
+                setTotalEarnings(parseFloat(statsData.total_earnings) || 0);
+                setStreak(statsData.current_streak || 0);
+                setLongestStreak(statsData.longest_streak || 0);
+                setTotalPlays(statsData.total_plays || 0);
+                setTotalWins(statsData.total_wins || 0);
+                setTodayPick(statsData.today_pick || null);
+                setPreviousWinning(statsData.previous_winning_number || null);
+                setEntryStatus(statsData.today_pick_status === "submitted" ? "submitted" : "not_played");
+                setRefCode(statsData.referral_id || "");
+                setRefCount(statsData.referral_count || 0);
+                setRefEarnings(parseFloat(statsData.referral_bonus) || 0);
+                setAdsWatchedToday(statsData.ads_watched_today || 0);
+                setCanWatchAd(statsData.can_watch_ad !== false);
+            }
+
+            try {
+                let winnersData = null;
+                if (AdHelper && AdHelper.getRecentWinners) {
+                    try { winnersData = await AdHelper.getRecentWinners(); } catch (e) { console.log("AdHelper getRecentWinners failed"); }
+                }
+                if (!winnersData) {
+                    const response = await ApiService.get(`/api/winners/recent/`);
+                    if (response.ok) winnersData = await response.json();
+                }
+                if (Array.isArray(winnersData)) {
+                    setRecentWinners(winnersData.slice(0, 3).map((w: any) => ({
+                        initials: w.user_initials || "?",
+                        name: w.user_name || "Anonymous",
+                        number: w.winning_number,
+                        amount: w.prize_amount,
+                    })));
+                }
+            } catch (error) {
+                console.log("Winners fetch error (non-critical):", error);
+                setRecentWinners([
+                    { initials: "AK", name: "Amit K.", number: 67, amount: 2100 },
+                    { initials: "PM", name: "Priya M.", number: 42, amount: 890 },
+                    { initials: "SD", name: "Sneha D.", number: 15, amount: 1450 },
+                ]);
+            }
+        } catch (error: any) {
+            if (error?.message === "SESSION_EXPIRED") {
+                router.replace("/auth/login");
+                return;
+            }
+            console.log("Fetch error", error);
+            Alert.alert("Error", "Failed to load dashboard data. Please try again.");
+        } finally {
+            setDashboardLoading(false);
         }
-        return prev - 1;
-      });
-    }, 1000);
-  };
+    }, []);
 
-  const handleAdComplete = () => {
-    setAdCompleted(true);
-    setAdModalVisible(false);
-    // Here you would call an API to record ad watch
-    Alert.alert("Ad Completed", "You can now pick your lucky number!");
-    // Optionally mark eligibility
-    setEntryStatus("submitted");
-  };
+    const checkLeaderboardStatus = async () => {
+        try {
+            const token = await AuthService.getValidAccessToken();
+            if (!token) {
+                await AuthService.logout();
+                router.replace("/auth/login");
+                return;
+            }
+            const response = await fetch(`${BASE_URL}/api/leaderboard-status/`, {
+                headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = JSON.parse(await response.text());
+            setShowLeaderboard(data.show_leaderboard);
+        } catch (error) { console.log("Leaderboard status error:", error); }
+    };
 
-  const closeAdModal = () => {
-    setAdModalVisible(false);
-  };
+    useEffect(() => {
+        fetchDashboardData();
+        checkWinnerPopup();
+        checkLeaderboardStatus();
+        const interval = setInterval(fetchDashboardData, 30000);
+        return () => clearInterval(interval);
+    }, [fetchDashboardData]);
 
-  return (
-    <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Dashboard Header */}
-        <View style={styles.header}>
-          <Text style={styles.welcomeText}>
-            Welcome back, <Text style={styles.nameHighlight}>{userName}</Text> 👋
-          </Text>
-          <Text style={styles.subtitle}>Your daily prediction awaits — today could be your lucky day!</Text>
-          <View style={styles.statRow}>
-            <LinearGradient colors={["#FFFBEB", "#FFF7ED"]} style={[styles.statCard, styles.prizeCard]}>
-              <Text style={styles.statIcon}>🏅</Text>
-              <Text style={styles.statLabel}>Prize Pool</Text>
-              <Text style={styles.statValueGold}>₹15,000</Text>
-            </LinearGradient>
-            <LinearGradient colors={["#FFF7ED", "#FFF1F2"]} style={[styles.statCard, styles.streakCard]}>
-              <Text style={styles.statIcon}>🔥</Text>
-              <Text style={styles.statLabel}>Streak</Text>
-              <Text style={styles.statValueStreak}>{streak} Days</Text>
-            </LinearGradient>
-            <View style={[styles.statCard, styles.walletCard]}>
-              <Text style={styles.statIcon}>💰</Text>
-              <Text style={styles.statLabel}>Balance</Text>
-              <Text style={styles.statValuePurple}>₹{walletBalance.toFixed(2)}</Text>
-            </View>
-          </View>
-        </View>
+    const checkWinnerPopup = async () => {
+        const token = await AuthService.getValidAccessToken();
+        if (!token) {
+            await AuthService.logout();
+            router.replace("/auth/login");
+            return;
+        }
+        const response = await fetch(`${BASE_URL}/api/winner-popup/`, { headers: { Authorization: `Bearer ${token}` } });
+        const data = await response.json();
+        if (data.show_popup) { setWinnerAnnouncement(data); setWinnerPopupVisible(true); }
+    };
 
-        {/* Info Row */}
-        <View style={styles.infoRow}>
-          <InfoCard label="Previous Winning Number" value={`#${previousWinning}`} sub="Sensex Close • Verified ✓" />
-          <InfoCard label="Today's Selection" value={todayPick ? `#${todayPick}` : "—"} sub="Lucky number" />
-          <InfoCard label="Entry Status">
-            <View style={[styles.statusBadge, entryStatus === "submitted" ? styles.badgeSuccess : styles.badgePending]}>
-              <Text style={styles.statusText}>
-                {entryStatus === "submitted" ? "✅ Submitted" : "⏳ Pending"}
-              </Text>
-            </View>
-          </InfoCard>
-        </View>
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await fetchDashboardData();
+        setRefreshing(false);
+    }, [fetchDashboardData]);
 
-        {/* CTA Buttons */}
-        <View style={styles.ctaRow}>
-          <TouchableOpacity activeOpacity={0.8} onPress={openAdModal}>
-            <LinearGradient colors={["#FBBF24", "#F59E0B"]} style={styles.ctaButton}>
-              <Text style={styles.ctaButtonText}>👀 Watch Ad & Play Now</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push("/draw")}>
-            <LinearGradient colors={["#6C63FF", "#8B5CF6"]} style={styles.ctaButton}>
-              <Text style={styles.ctaButtonTextLight}>🎯 Pick Number</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
+    // ─── ADMOB: handle reward earned → record on backend ──────────────────────
+    const handleAdComplete = useCallback(async () => {
+        setAdCompleted(true);
+        try {
+            const token = await AuthService.getValidAccessToken();
+            if (!token) {
+                await AuthService.logout();
+                router.replace("/auth/login");
+                return;
+            }
+            if (!token) { Alert.alert("Error", "Authentication token not found. Please login again."); return; }
+            const response = await fetch(`${BASE_URL}/api/ads/record-watch/`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ad_duration: 60, is_completed: true }),
+            });
+            const result = await response.json();
+            if (response.ok && result.success) {
+                setAdsWatchedToday(result.ads_watched_today);
+                setExtraPicksRemaining(result.extra_picks_remaining || 0);
+                setExtraAdsRequired(result.extra_ads_required || 0);
+                setExtraAdsWatched(result.extra_ads_watched || 0);
+                setStreak(result.streak_days);
+                Alert.alert("Success! 🎉", `${result.message}\n\nAds watched: ${result.ads_watched_today}/${dailyLimit}\nStreak: ${result.streak_days} days`, [
+                    { text: "Pick Number", onPress: () => router.push("/draw") },
+                    { text: "OK" }
+                ]);
+            } else {
+                Alert.alert("Error", result.message || result.detail || result.error || "Failed to record ad watch");
+            }
+        } catch (error: any) {
+            Alert.alert("Network Error", `${error?.message || "Failed to connect to server"}\n\nMake sure backend is running`);
+        }
+    }, [dailyLimit]);
 
-        {/* Quick Actions */}
-        <Text style={styles.sectionTitle}>⚡ Quick Actions</Text>
-        <View style={styles.quickActionsGrid}>
-          <QuickAction icon="🎬" title="Watch Ads" desc="Unlock entry" onPress={openAdModal} />
-          <QuickAction icon="🎯" title="Pick Number" desc="Choose 1–99" onPress={() => router.push("/draw")} />
-          <QuickAction icon="💰" title="Wallet" desc={`₹${walletBalance.toFixed(0)}`} onPress={() => router.push("/wallet")} />
-          <QuickAction icon="🏦" title="Withdraw" desc="Min ₹299" onPress={() => router.push("/wallet")} />
-          <QuickAction icon="👥" title="Refer Friends" desc="Earn ₹5" onPress={() => router.push("/referral")} />
-          <QuickAction icon="🏆" title="Winners" desc="Recent wins" onPress={() => router.push("/winners")} />
-        </View>
+    // ─── ADMOB: load a rewarded ad and wire up listeners ──────────────────────
+    const loadRewardedAd = useCallback(() => {
+        const rewarded = RewardedAd.createForAdRequest(adUnitId, {
+            requestNonPersonalizedAdsOnly: false,
+        });
 
-        {/* Wallet & Streak & Referral Cards */}
-        <View style={styles.cardsGrid}>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>💰 Wallet Overview</Text>
-            <Text style={styles.balanceAmount}>₹{walletBalance.toFixed(2)}</Text>
-            <Text style={styles.totalEarned}>Total Earned: ₹{totalEarnings}</Text>
-            <ProgressBar label="Withdrawal Progress" current={walletBalance} max={299} color="#6C63FF" />
-            <TouchableOpacity style={styles.cardButton} onPress={() => router.push("/wallet")}>
-              <Text style={styles.cardButtonText}>Withdraw Now →</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>🔥 Streak Progress</Text>
-            <Text style={styles.streakIcon}>🔥</Text>
-            <Text style={styles.streakText}>{streak}-Day Streak Active!</Text>
-            <ProgressBar label="Next: 14 Days (3 Picks)" current={streak} max={14} color="#F97316" />
-            <Text style={styles.streakHint}>2 days until extra pick unlock 🎁</Text>
-          </View>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>👥 Referral Earnings</Text>
-            <View style={styles.refCodeBox}>
-              <Text style={styles.refCode}>{refCode}</Text>
-              <TouchableOpacity onPress={() => {}} style={styles.copyBtn}>
-                <Text style={styles.copyBtnText}>📋 Copy</Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.refStats}>👥 {refCount} Referrals | 💵 ₹{refEarnings} Earned</Text>
-            <TouchableOpacity style={styles.waButton} onPress={() => {}}>
-              <Text style={styles.waButtonText}>💬 Share on WhatsApp</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        const unsubLoaded = rewarded.addAdEventListener(
+            RewardedAdEventType.LOADED,
+            () => {
+                console.log("Rewarded Ad Loaded");
 
-        {/* Recent Winners & More */}
-        <View style={styles.cardsGrid}>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>🏆 Recent Winners</Text>
-            <WinnerRow initials="AK" name="Amit K." number={67} amount={2100} />
-            <WinnerRow initials="PM" name="Priya M." number={42} amount={890} />
-            <WinnerRow initials="SD" name="Sneha D." number={15} amount={1450} />
-          </View>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>📋 Results History</Text>
-            <View style={styles.resultChips}>
-              {[
-                { day: "Mon", num: 67, source: "Sensex" },
-                { day: "Tue", num: 42, source: "Sensex" },
-                { day: "Wed", num: 89, source: "Sensex" },
-                { day: "Thu", num: 15, source: "Sensex" },
-                { day: "Fri", num: 33, source: "Sensex" },
-                { day: "Sat", num: 7, source: "IPL" },
-                { day: "Sun", num: 91, source: "BTC" },
-              ].map((item, idx) => (
-                <View key={idx} style={styles.resultChip}>
-                  <Text style={styles.chipText}>{item.day}</Text>
-                  <Text style={styles.chipNum}>#{item.num}</Text>
-                  <Text style={styles.chipSource}>{item.source}</Text>
+                setAdReady(true);
+                setLoadingAd(false);
+
+                if (pendingShow && rewardedAdRef.current) {
+                    setPendingShow(false);
+                    rewardedAdRef.current.show();
+                }
+            }
+        );
+
+        const unsubEarned = rewarded.addAdEventListener(
+            RewardedAdEventType.EARNED_REWARD,
+            () => {
+                handleAdComplete();
+            }
+        );
+
+        const unsubClosed = rewarded.addAdEventListener(
+            AdEventType.CLOSED,
+            () => {
+                console.log("Ad Closed");
+
+                setAdReady(false);
+
+                setTimeout(() => {
+                    loadRewardedAd();
+                }, 1000);
+            }
+        );
+
+        const unsubError = rewarded.addAdEventListener(
+            AdEventType.ERROR,
+            (error) => {
+                console.log("AdMob Error:", error);
+
+                setAdReady(false);
+                setLoadingAd(false);
+                setPendingShow(false);
+
+                Alert.alert(
+                    "Ads Unavailable",
+                    "No ads are available at the moment. Please try again in a few seconds."
+                );
+            }
+        );
+
+        rewarded.load();
+        rewardedAdRef.current = rewarded;
+
+        return () => {
+            unsubLoaded();
+            unsubEarned();
+            unsubClosed();
+            unsubError();
+        };
+    }, [handleAdComplete]);
+
+    useEffect(() => {
+        const cleanup = loadRewardedAd();
+        return cleanup;
+    }, [loadRewardedAd]);
+
+    const checkAdLimit = useCallback(async () => {
+        setCheckingAdLimit(true);
+        try {
+            const token = await AuthService.getValidAccessToken();
+            if (!token) {
+                await AuthService.logout();
+                router.replace("/auth/login");
+                return;
+            }
+
+            let data = null;
+            if (AdHelper && AdHelper.canWatchAd) {
+                try { data = await AdHelper.canWatchAd(); } catch (e) { console.log("AdHelper canWatchAd failed"); }
+            }
+            if (!data) {
+                const response = await fetch(`${BASE_URL}/api/ads/check-limit/`, {
+                    method: "GET",
+                    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                });
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                data = await response.json();
+            }
+
+            setAdsWatchedToday(data.ads_watched_today || 0);
+            setDailyLimit(data.daily_limit || 2);
+            setExtraPicksRemaining(data.extra_picks_remaining || 0);
+            setExtraAdsRequired(data.extra_ads_required || 0);
+            setExtraAdsWatched(data.extra_ads_watched || 0);
+            setCanWatchAd(data.can_watch_ad);
+
+            if (data.can_watch_ad) {
+
+                if (adReady && rewardedAdRef.current) {
+
+                    rewardedAdRef.current.show();
+
+                } else {
+
+                    setLoadingAd(true);
+                    setPendingShow(true);
+
+                    loadRewardedAd();
+                }
+
+            } else {
+                setAdLimitModalVisible(true);
+                setAdsWatchedToday(data.ads_watched_today || 0);
+                setCanWatchAd(false);
+            }
+        } catch (error) {
+            console.log("Ad limit check error", error);
+            Alert.alert("Error", "Failed to check ad limit. Please try again.");
+        } finally {
+            setCheckingAdLimit(false);
+        }
+    }, [adReady, loadRewardedAd]);
+
+    // ─── LOADING SCREEN ───────────────────────────────────────────────────────
+    if (dashboardLoading) {
+        return (
+            <View style={[s.flex1, s.center, { backgroundColor: T.bg }]}>
+                <View style={s.loadingLogoWrap}>
+                    <MaterialCommunityIcons name="target" size={48} color={T.green} />
+                    <Text style={s.loadingLogoText}>Rozona</Text>
                 </View>
-              ))}
+                <ActivityIndicator size="large" color={T.green} style={{ marginTop: 32 }} />
+                <Text style={s.loadingLabel}>Loading your dashboard…</Text>
             </View>
-          </View>
-        </View>
+        );
+    }
 
-        {/* Lucky Numbers & Daily Rewards */}
-        <View style={styles.cardsGrid}>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>🍀 Lucky Number Suggestions</Text>
-            <View style={styles.luckyNumbersRow}>
-              {[7, 23, 42, 56, 88, 91].map((num) => (
-                <TouchableOpacity key={num} style={styles.luckyChip} onPress={() => setTodayPick(num)}>
-                  <Text style={styles.luckyChipText}>{num}</Text>
+    // ─── MAIN RENDER ──────────────────────────────────────────────────────────
+    return (
+        <View style={[s.flex1, { backgroundColor: T.bg }]}>
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: 110 }}
+                refreshControl={
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.green} />
+                }
+            >
+                {/* ── HEADER ── */}
+                <LinearGradient
+                    colors={["#111114", T.bg]}
+                    style={s.header}
+                >
+                    <TouchableOpacity style={s.headerIconBtn} onPress={openSidebar}>
+                        <Feather name="menu" size={22} color={T.textSec} />
+                    </TouchableOpacity>
+
+                    <View style={s.headerCenter}>
+                        <MaterialCommunityIcons name="target" size={22} color={T.green} />
+                        <Text style={s.headerLogo}> Rozona</Text>
+                    </View>
+
+                    <View style={s.headerRight}>
+                        <TouchableOpacity style={s.walletBadge} onPress={() => router.push("/wallet")}>
+                            <MaterialCommunityIcons name="wallet-outline" size={16} color={T.green} />
+                            <Text style={s.walletAmount}>₹{walletBalance.toFixed(0)}</Text>
+                        </TouchableOpacity>
+
+                    </View>
+                </LinearGradient>
+
+                <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+
+                    {/* ── GREETING ── */}
+                    <View style={s.greetRow}>
+                        <View>
+                            <Text style={s.greetHi}>Good day, <Text style={{ color: T.green }}>{userName}</Text> 👋</Text>
+                            <Text style={s.greetSub}>Pick. Predict. Win.</Text>
+                        </View>
+                        <View style={[s.entryBadge, entryStatus === "submitted" ? s.entryBadgeGreen : s.entryBadgeGold]}>
+                            <Ionicons
+                                name={entryStatus === "submitted" ? "checkmark-circle" : "time-outline"}
+                                size={13}
+                                color={entryStatus === "submitted" ? T.green : T.gold}
+                            />
+                            <Text style={[s.entryBadgeText, { color: entryStatus === "submitted" ? T.green : T.gold }]}>
+                                {entryStatus === "submitted" ? "Entered" : "Pending"}
+                            </Text>
+                        </View>
+                    </View>
+
+                    {/* ── STATS TRIO ── */}
+                    <View style={s.statsRow}>
+                        <StatTrioCard
+                            icon={<Ionicons name="flame" size={20} color={T.green} />}
+                            value={`${streak}`}
+                            label="Day Streak"
+                            accent={T.green}
+                            dim={T.greenDim}
+                        />
+                        <StatTrioCard
+                            icon={<MaterialCommunityIcons name="trophy-outline" size={20} color={T.gold} />}
+                            value={`₹${Number(prizePool).toLocaleString('en-IN')}`}
+                            label="Prize Pool"
+                            accent={T.gold}
+                            dim={T.goldDim}
+                        />
+                        <StatTrioCard
+                            icon={<Feather name="clock" size={18} color={T.blue} />}
+                            value="5:00 PM"
+                            label="Result Time"
+                            accent={T.blue}
+                            dim={T.blueDim}
+                        />
+                    </View>
+
+                    {/* ── COUNTDOWN ── */}
+                    <GlassCard style={s.countdownCard}>
+                        <Text style={s.countdownLabel}>Selection closes in (IST)</Text>
+                        <View style={s.countdownRow}>
+                            <CountCell value={String(closingTimer.hours).padStart(2, '0')} unit="HRS" />
+                            <Text style={s.countdownColon}>:</Text>
+                            <CountCell value={String(closingTimer.minutes).padStart(2, '0')} unit="MIN" />
+                            <Text style={s.countdownColon}>:</Text>
+                            <CountCell value={String(closingTimer.seconds).padStart(2, '0')} unit="SEC" />
+                        </View>
+                        <Text style={s.countdownHint}>12:00 AM – 5:00 PM IST • Daily selection window</Text>
+                    </GlassCard>
+
+                    {/* ── MAIN CTA ── */}
+                    <Animated.View style={[s.ctaWrapper, { transform: [{ scale: pulseAnim }] }]}>
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={checkAdLimit}
+                            disabled={
+                                checkingAdLimit ||
+                                loadingAd ||
+                                !canWatchAd
+                            }
+                        >
+                            <LinearGradient
+                                colors={canWatchAd ? [T.green, "#6FCF20"] : ["#3a3a3a", "#2a2a2a"]}
+                                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                                style={s.ctaMain}
+                            >
+                                <View style={s.ctaInner}>
+                                    <MaterialCommunityIcons name="dice-5" size={38} color="#0a1a00" />
+                                    <View style={{ marginLeft: 16 }}>
+                                        <Text style={s.ctaTitle}>
+                                            {loadingAd
+                                                ? "Loading Ad..."
+                                                : checkingAdLimit
+                                                    ? "Checking..."
+                                                    : "SELECT NUMBER"}
+                                        </Text>
+                                        <Text style={s.ctaSub}>
+                                            Watch {adsWatchedToday}/{dailyLimit} ads & pick your lucky number
+                                        </Text>
+                                    </View>
+                                </View>
+                                {checkingAdLimit && (
+                                    <ActivityIndicator color="#0a1a00" style={{ position: 'absolute', right: 24 }} />
+                                )}
+                            </LinearGradient>
+                        </TouchableOpacity>
+                    </Animated.View>
+
+                    {/* ── PICK NUMBER SECONDARY ── */}
+                    <TouchableOpacity
+                        style={s.pickSecondaryBtn}
+                        activeOpacity={0.8}
+                        onPress={() => router.push("/draw")}
+                    >
+                        <MaterialCommunityIcons name="target-variant" size={18} color={T.purple} />
+                        <Text style={s.pickSecondaryText}>Pick Number Directly</Text>
+                        <Feather name="chevron-right" size={16} color={T.purple} />
+                    </TouchableOpacity>
+
+                    {/* ── INFO CARDS ROW ── */}
+                    <View style={s.infoRow}>
+                        <GlassCard style={[s.infoCard, { borderColor: T.goldDim }]}>
+                            <Feather name="award" size={14} color={T.gold} />
+                            <Text style={s.infoCardLabel}>Previous Win</Text>
+                            <Text style={[s.infoCardValue, { color: T.gold }]}>#{previousWinning}</Text>
+                            <Text style={s.infoCardSub}>Sensex Close ✓</Text>
+                        </GlassCard>
+
+                        <GlassCard style={[s.infoCard, { borderColor: T.greenDim }]}>
+                            <MaterialCommunityIcons name="target" size={14} color={T.green} />
+                            <Text style={s.infoCardLabel}>Your Pick</Text>
+                            <Text style={[s.infoCardValue, { color: T.green }]}>
+                                {todayPick ? `#${todayPick}` : "—"}
+                            </Text>
+                            <Text style={s.infoCardSub}>Lucky number</Text>
+                        </GlassCard>
+
+                        <GlassCard style={[s.infoCard, { borderColor: T.purpleDim }]}>
+                            <Feather name="eye-off" size={14} color={T.purple} />
+                            <Text style={s.infoCardLabel}>Today's Win</Text>
+                            <Text style={[s.infoCardValue, { color: T.purple }]}>??</Text>
+                            <Text style={s.infoCardSub}>Revealed 5 PM</Text>
+                        </GlassCard>
+                    </View>
+
+                    {/* ── EXTRA PICKS BANNER ── */}
+                    {extraPicksRemaining > 0 && (
+                        <GlassCard style={[s.extraPicksBanner, { borderColor: T.goldDim }]}>
+                            <View style={s.extraPicksLeft}>
+                                <MaterialCommunityIcons name="gift-outline" size={20} color={T.gold} />
+                                <View style={{ marginLeft: 10 }}>
+                                    <Text style={[s.extraPicksTitle, { color: T.gold }]}>
+                                        {extraPicksRemaining} Extra Picks Unlocked!
+                                    </Text>
+                                    <Text style={s.extraPicksSub}>
+                                        Ad progress: {extraAdsWatched}/{extraAdsRequired}
+                                    </Text>
+                                </View>
+                            </View>
+                        </GlassCard>
+                    )}
+
+                    {/* ── FEATURE TRIO ── */}
+                    <View style={s.featureRow}>
+                        <FeatureCard
+                            gradient={[T.purple, "#6D28D9"]}
+                            icon={<MaterialCommunityIcons name="ferris-wheel" size={28} color="#fff" />}
+                            title="Spin Wheel"
+                            sub="Win extra picks"
+                            onPress={() => setSpinModalVisible(true)}
+                        />
+                        <FeatureCard
+                            gradient={[T.blue, "#1D4ED8"]}
+                            icon={<Ionicons name="people-outline" size={26} color="#fff" />}
+                            title="Referral"
+                            sub="Earn ₹10/friend"
+                            onPress={() => router.push("/referral")}
+                        />
+                        <FeatureCard
+                            gradient={[T.gold, "#D97706"]}
+                            icon={<MaterialCommunityIcons name="trophy-outline" size={26} color="#fff" />}
+                            title="Leaderboard"
+                            sub="Top winners"
+                            onPress={() => router.push("/winners")}
+                        />
+                    </View>
+
+                    {/* ── QUICK ACTIONS ── */}
+                    <SectionHeader title="Quick Actions" icon="⚡" />
+                    <View style={s.qaGrid}>
+                        <QAItem icon={<MaterialCommunityIcons name="play-circle-outline" size={22} color={T.gold} />} label="Watch Ads" sub={`${adsWatchedToday}/${dailyLimit}`} onPress={checkAdLimit} />
+                        <QAItem icon={<MaterialCommunityIcons name="target" size={22} color={T.green} />} label="Pick Number" sub="1–99" onPress={() => router.push("/draw")} />
+                        <QAItem icon={<MaterialCommunityIcons name="wallet-outline" size={22} color={T.blue} />} label="Wallet" sub={`₹${walletBalance.toFixed(0)}`} onPress={() => router.push("/wallet")} />
+                        <QAItem icon={<MaterialCommunityIcons name="bank-transfer-out" size={22} color={T.purple} />} label="Withdraw" sub="Min ₹299" onPress={() => router.push("/wallet")} />
+                        <QAItem icon={<Ionicons name="people-outline" size={22} color={T.blue} />} label="Refer" sub="Earn ₹10" onPress={() => router.push("/referral")} />
+                        <QAItem icon={<MaterialCommunityIcons name="ferris-wheel" size={22} color={T.purple} />} label="Spin Wheel" sub="Win picks" onPress={() => setSpinModalVisible(true)} />
+                        <QAItem icon={<MaterialCommunityIcons name="trophy-outline" size={22} color={T.gold} />} label="Winners" sub="Recent" onPress={() => router.push("/winners")} />
+                        <QAItem icon={<Feather name="headphones" size={20} color={T.textSec} />} label="Support" sub="Get help" onPress={() => { setSupportEmail(userEmail || ""); setSupportMessage(""); setSupportModalVisible(true); }} />
+                    </View>
+
+                    {/* ── WALLET + STREAK ── */}
+                    <View style={s.dualCardRow}>
+                        <GlassCard style={s.dualCard}>
+                            <View style={s.dualCardHeader}>
+                                <MaterialCommunityIcons name="wallet-outline" size={16} color={T.green} />
+                                <Text style={s.dualCardTitle}>Wallet</Text>
+                            </View>
+                            <Text style={s.walletBig}>₹{walletBalance.toFixed(2)}</Text>
+                            <Text style={s.walletEarned}>Total Earned: ₹{totalEarnings.toLocaleString('en-IN')}</Text>
+                            <MiniProgress label="To withdrawal" current={walletBalance} max={299} color={T.purple} />
+                            <TouchableOpacity style={[s.dualCardBtn, { borderColor: T.purple + "50" }]} onPress={() => router.push("/wallet")}>
+                                <Text style={[s.dualCardBtnText, { color: T.purple }]}>Withdraw →</Text>
+                            </TouchableOpacity>
+                        </GlassCard>
+
+                        <GlassCard style={s.dualCard}>
+                            <View style={s.dualCardHeader}>
+                                <Ionicons name="flame" size={16} color={T.green} />
+                                <Text style={s.dualCardTitle}>Streak</Text>
+                            </View>
+                            <Text style={s.streakBig}>🔥</Text>
+                            <Text style={s.streakDays}>{streak} Days</Text>
+                            <MiniProgress label="Goal: 14 days" current={streak} max={14} color="#F97316" />
+                            <Text style={s.streakHint}>{Math.max(0, 14 - streak)}d until extra pick 🎁</Text>
+                        </GlassCard>
+                    </View>
+
+                    {/* ── RECENT WINNERS ── */}
+                    <SectionHeader title="Recent Winners" icon="🏆" />
+                    <GlassCard style={s.winnersCard}>
+                        {showLeaderboard ? (
+                            recentWinners.length > 0 ? (
+                                recentWinners.map((w, i) => (
+                                    <WinnerRow key={i} rank={i + 1} initials={w.initials} name={w.name} number={w.number} amount={w.amount} />
+                                ))
+                            ) : (
+                                <View style={s.emptyState}>
+                                    <MaterialCommunityIcons name="trophy-outline" size={32} color={T.textMuted} />
+                                    <Text style={s.emptyStateText}>No winners yet today</Text>
+                                </View>
+                            )
+                        ) : (
+                            <View style={s.emptyState}>
+                                <Feather name="clock" size={32} color={T.textMuted} />
+                                <Text style={s.emptyStateText}>Winners announced after 5:00 PM IST</Text>
+                            </View>
+                        )}
+                        <TouchableOpacity onPress={() => router.push("/winners")} style={s.viewAllBtn}>
+                            <Text style={s.viewAllText}>View All Winners</Text>
+                            <Feather name="chevron-right" size={14} color={T.green} />
+                        </TouchableOpacity>
+                    </GlassCard>
+
+                    {/* ── REFERRAL ── */}
+                    <SectionHeader title="Referral Program" icon="👥" />
+                    <GlassCard style={s.referralCard}>
+                        <View style={s.refCodeRow}>
+                            <Text style={s.refCodeLabel}>Your Code</Text>
+                            <View style={s.refCodeBox}>
+                                <Text style={s.refCode}>{refCode}</Text>
+                                <TouchableOpacity
+                                    style={s.copyBtn}
+                                    onPress={async () => {
+                                        await SecureStore.setItemAsync("copied_ref", refCode);
+                                        Alert.alert("Copied!", `Code ${refCode} copied to clipboard.`);
+                                    }}
+                                >
+                                    <Feather name="copy" size={14} color={T.green} />
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                        <View style={s.refStatsRow}>
+                            <View style={s.refStat}>
+                                <Text style={s.refStatValue}>{refCount}</Text>
+                                <Text style={s.refStatLabel}>Referrals</Text>
+                            </View>
+                            <View style={s.refStatDivider} />
+                            <View style={s.refStat}>
+                                <Text style={[s.refStatValue, { color: T.green }]}>₹{refEarnings.toFixed(0)}</Text>
+                                <Text style={s.refStatLabel}>Earned</Text>
+                            </View>
+                        </View>
+                        <TouchableOpacity
+                            style={[s.waBtn, { marginBottom: 8 }]}
+                            onPress={() => router.push("/referral")}
+                        >
+                            <Ionicons name="people-outline" size={16} color={T.textSec} />
+                            <Text style={s.waBtnText}>View All Referrals</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[s.waBtn, { backgroundColor: "rgba(37,211,102,0.1)", borderColor: "rgba(37,211,102,0.25)" }]}
+                            onPress={() => {
+                                const message = `Join me on Rozona! Use code: ${refCode} to get bonus ₹10!\n\nhttps://adsdraw.in`;
+                                if (Platform.OS === 'web') { (window as any).open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank'); }
+                                else { Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert("WhatsApp", "WhatsApp is not installed")); }
+                            }}
+                        >
+                            <MaterialCommunityIcons name="whatsapp" size={16} color="#25D366" />
+                            <Text style={[s.waBtnText, { color: "#25D366" }]}>Share on WhatsApp</Text>
+                        </TouchableOpacity>
+                    </GlassCard>
+
+                    {/* ── PERFORMANCE ── */}
+                    <SectionHeader title="Your Performance" icon="📊" />
+                    <View style={s.perfRow}>
+                        <PerfCard icon="🎯" value={totalPlays} label="Total Plays" />
+                        <PerfCard icon="🏆" value={totalWins} label="Wins" accent={T.gold} />
+                        <PerfCard icon="🔥" value={longestStreak} label="Best Streak" accent={T.green} />
+                    </View>
+
+                    {/* ── PREMIUM BANNER ── */}
+                    {/* <GlassCard style={s.premiumBanner}>
+                        <LinearGradient
+                            colors={["rgba(139,92,246,0.15)", "rgba(59,130,246,0.10)"]}
+                            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                            style={s.premiumGrad}
+                        >
+                            <View style={s.premiumLeft}>
+                                <View style={s.premiumBadge}>
+                                    <Text style={s.premiumBadgeText}>👑 PREMIUM</Text>
+                                </View>
+                                <Text style={s.premiumTitle}>Unlock Full Experience</Text>
+                                <Text style={s.premiumSub}>5 ads/day • ₹99 min withdrawal</Text>
+                            </View>
+                            <TouchableOpacity
+                                style={s.premiumBtn}
+                                onPress={() => setComingSoonVisible(true)}
+                            >
+                                <Text style={s.premiumBtnText}>Upgrade</Text>
+                                <Text style={s.premiumBtnPrice}>₹99/mo</Text>
+                            </TouchableOpacity>
+                        </LinearGradient>
+                    </GlassCard> */}
+
+                </Animated.View>
+            </ScrollView>
+
+            {/* ── BOTTOM NAVIGATION ── */}
+            <View style={s.bottomNav}>
+                <NavTab
+                    icon={<MaterialCommunityIcons name="play-circle-outline" size={24} color={T.textMuted} />}
+                    label="Watch Ads"
+                    onPress={checkAdLimit}
+                />
+                <NavTab
+                    icon={<MaterialCommunityIcons name="target" size={24} color={T.textMuted} />}
+                    label="Pick Number"
+                    onPress={() => router.push("/draw")}
+                />
+                <NavTab
+                    icon={<MaterialCommunityIcons name="trophy-outline" size={24} color={T.textMuted} />}
+                    label="Winners"
+                    onPress={() => router.push("/winners")}
+                />
+                <NavTab
+                    icon={<Feather name="user" size={22} color={T.textMuted} />}
+                    label="Profile"
+                    onPress={() => router.push("/profile")}
+                />
+            </View>
+
+            {/* More Options Modal */}
+            <Modal
+                visible={moreMenuVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setMoreMenuVisible(false)}
+            >
+                <TouchableOpacity
+                    style={s.modalOverlay}
+                    activeOpacity={1}
+                    onPress={() => setMoreMenuVisible(false)}
+                >
+                    <View style={s.moreMenuContainer}>
+                        <TouchableOpacity
+                            style={s.moreMenuItem}
+                            onPress={() => {
+                                setMoreMenuVisible(false);
+                                router.push("/our-numbers");
+                            }}
+                        >
+                            <MaterialCommunityIcons name="numeric" size={22} color={T.white} />
+                            <Text style={s.moreMenuText}>Our Numbers</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={s.moreMenuItem}
+                            onPress={async () => {
+                                setMoreMenuVisible(false);
+                                await AuthService.logout();
+                                router.replace("/auth/login");
+                            }}
+                        >
+                            <Feather name="log-out" size={20} color={T.red} />
+                            <Text style={[s.moreMenuText, { color: T.red }]}>Sign Out</Text>
+                        </TouchableOpacity>
+                    </View>
                 </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-          <View style={styles.dashCard}>
-            <Text style={styles.cardTitle}>🎁 Daily Rewards</Text>
-            <View style={styles.rewardsRow}>
-              <View style={styles.rewardItem}><Text style={styles.rewardEmoji}>🎟️</Text><Text>Bonus Pick</Text></View>
-              <View style={styles.rewardItem}><Text style={styles.rewardEmoji}>🪙</Text><Text>₹2 Bonus</Text></View>
-              <View style={styles.rewardItem}><Text style={styles.rewardEmoji}>⭐</Text><Text>Streak Shield</Text></View>
-            </View>
-            <TouchableOpacity style={styles.claimButton}>
-              <Text style={styles.claimButtonText}>Claim Daily Reward</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+            </Modal>
 
-        {/* Premium Banner */}
-        <LinearGradient colors={["#EEF2FF", "#F5F3FF"]} style={styles.premiumBanner}>
-          <View>
-            <View style={styles.premiumBadge}>
-              <Text style={styles.premiumBadgeText}>👑 PREMIUM</Text>
-            </View>
-            <Text style={styles.premiumTitle}>Unlock the Full AdDraw Experience</Text>
-            <Text style={styles.premiumDesc}>3 picks/day • ₹99 min withdrawal • Ad-free browsing</Text>
-          </View>
-          <TouchableOpacity style={styles.upgradeButton}>
-            <Text style={styles.upgradeButtonText}>Upgrade Now — ₹99/mo</Text>
-          </TouchableOpacity>
-        </LinearGradient>
+            {/* ── WINNER POPUP MODAL ── */}
+            <Modal visible={winnerPopupVisible} transparent animationType="fade">
+                <View style={s.modalOverlay}>
+                    <View style={s.darkModal}>
+                        <View style={s.darkModalIcon}>
+                            <MaterialCommunityIcons name="trophy" size={36} color={T.gold} />
+                        </View>
+                        <Text style={s.darkModalTitle}>🎉 Winners Announced</Text>
+                        <Text style={s.darkModalBody}>{winnerAnnouncement?.message}</Text>
+                        <View style={s.darkModalBtns}>
+                            <TouchableOpacity style={s.darkBtnGhost} onPress={() => setWinnerPopupVisible(false)}>
+                                <Text style={s.darkBtnGhostText}>Close</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={s.darkBtnPrimary}
+                                onPress={async () => {
+                                    const token = await AuthService.getValidAccessToken();
+                                    if (!token) {
+                                        await AuthService.logout();
+                                        router.replace("/auth/login");
+                                        return;
+                                    }
+                                    await fetch(`${BASE_URL}/api/winner-popup/seen/`, {
+                                        method: 'POST',
+                                        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ announcement_id: winnerAnnouncement.announcement_id })
+                                    });
+                                    setWinnerPopupVisible(false);
+                                    router.push('/winners');
+                                }}
+                            >
+                                <Text style={s.darkBtnPrimaryText}>See Winners</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
 
-        <View style={{ height: 100 }} />
-      </ScrollView>
+            {/* ── AD LIMIT MODAL ── */}
+            <Modal visible={adLimitModalVisible} transparent animationType="fade" onRequestClose={() => setAdLimitModalVisible(false)}>
+                <View style={s.modalOverlay}>
+                    <View style={s.darkModal}>
+                        <View style={[s.darkModalIcon, { backgroundColor: T.goldDim }]}>
+                            <MaterialCommunityIcons name="timer-sand-complete" size={36} color={T.gold} />
+                        </View>
+                        <Text style={s.darkModalTitle}>Daily Limit Reached</Text>
+                        <Text style={s.darkModalBody}>
+                            You've watched {adsWatchedToday} of {dailyLimit} ads today.{"\n"}Come back tomorrow or spin the wheel for extra picks!
+                        </Text>
+                        <View style={[s.darkModalBtns, { gap: 10 }]}>
+                            <TouchableOpacity style={s.darkBtnGhost} onPress={() => setAdLimitModalVisible(false)}>
+                                <Text style={s.darkBtnGhostText}>Got It</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[s.darkBtnPrimary, { backgroundColor: T.purple }]}
+                                onPress={() => { setAdLimitModalVisible(false); setSpinModalVisible(true); }}
+                            >
+                                <MaterialCommunityIcons name="ferris-wheel" size={16} color="#fff" />
+                                <Text style={[s.darkBtnPrimaryText, { marginLeft: 6 }]}>Spin Wheel</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
 
-      {/* Bottom Navigation (simplified) */}
-      <View style={styles.bottomNav}>
-        <TabItem icon="📊" label="Home" active />
-        <TabItem icon="🎬" label="Ads" onPress={openAdModal} />
-        <TouchableOpacity style={styles.centerTab} onPress={openAdModal}>
-          <LinearGradient colors={["#FBBF24", "#F59E0B"]} style={styles.centerTabGradient}>
-            <Text style={styles.centerTabIcon}>🎯</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-        <TabItem icon="💰" label="Wallet" onPress={() => router.push("/wallet")} />
-        <TabItem icon="👤" label="Profile" />
-      </View>
-
-      {/* Ad Modal */}
-      <Modal visible={adModalVisible} animationType="slide" onRequestClose={closeAdModal}>
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Watch Advertisement</Text>
-            <TouchableOpacity onPress={closeAdModal}>
-              <Text style={styles.modalCloseBtn}>✕</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.webviewContainer}>
-            <WebView
-              source={{ uri: ADSTERRA_URL }}
-              onLoadEnd={handleAdLoadEnd}
-              javaScriptEnabled
-              domStorageEnabled
+            {/* ── SPIN WHEEL MODAL ── */}
+            <SpinWheelModal
+                visible={spinModalVisible}
+                onClose={() => setSpinModalVisible(false)}
             />
-            {adLoading && (
-              <ActivityIndicator size="large" color={Colors.primary} style={styles.webviewLoader} />
+
+            {/* ── SUPPORT MODAL ── */}
+            <Modal visible={supportModalVisible} transparent animationType="slide" onRequestClose={() => setSupportModalVisible(false)}>
+                <View style={s.modalOverlay}>
+                    <View style={s.darkModal}>
+                        <View style={[s.darkModalIcon, { backgroundColor: T.blueDim }]}>
+                            <Feather name="headphones" size={28} color={T.blue} />
+                        </View>
+                        <Text style={s.darkModalTitle}>Customer Support</Text>
+                        <Text style={s.darkModalBody}>Describe your issue and we'll get back to you.</Text>
+
+                        <Text style={s.inputLabel}>Your Email</Text>
+                        <TextInput
+                            style={s.darkInput}
+                            placeholder="your@email.com"
+                            placeholderTextColor={T.textMuted}
+                            value={supportEmail}
+                            onChangeText={setSupportEmail}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            editable={!supportLoading}
+                        />
+                        <Text style={s.inputLabel}>Message</Text>
+                        <TextInput
+                            style={[s.darkInput, { height: 90, textAlignVertical: 'top' }]}
+                            placeholder="Describe your issue…"
+                            placeholderTextColor={T.textMuted}
+                            value={supportMessage}
+                            onChangeText={setSupportMessage}
+                            multiline
+                            numberOfLines={4}
+                            editable={!supportLoading}
+                        />
+                        <View style={s.darkModalBtns}>
+                            <TouchableOpacity style={s.darkBtnGhost} onPress={() => setSupportModalVisible(false)} disabled={supportLoading}>
+                                <Text style={s.darkBtnGhostText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={s.darkBtnPrimary}
+                                disabled={supportLoading}
+                                onPress={async () => {
+                                    if (!supportMessage.trim()) { Alert.alert("Error", "Please enter a message."); return; }
+                                    setSupportLoading(true);
+                                    try {
+                                        const token = await AuthService.getValidAccessToken();
+                                        if (!token) {
+                                            await AuthService.logout();
+                                            router.replace("/auth/login");
+                                            return;
+                                        }
+                                        const res = await fetch(`${BASE_URL}/api/support/`, {
+                                            method: "POST",
+                                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                                            body: JSON.stringify({ email: supportEmail.trim(), message: supportMessage.trim() }),
+                                        });
+                                        const data = await res.json();
+                                        if (res.ok) { Alert.alert("Sent!", data.message || "Your message has been sent."); setSupportModalVisible(false); }
+                                        else { Alert.alert("Error", data.error || "Failed to send message."); }
+                                    } catch (err) { Alert.alert("Error", "Network error."); }
+                                    finally { setSupportLoading(false); }
+                                }}
+                            >
+                                {supportLoading ? <ActivityIndicator color="#fff" /> : <Text style={s.darkBtnPrimaryText}>Send</Text>}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* ── COMING SOON ── */}
+            <Modal visible={comingSoonVisible} transparent animationType="fade" onRequestClose={() => setComingSoonVisible(false)}>
+                <View style={s.modalOverlay}>
+                    <View style={s.darkModal}>
+                        <View style={[s.darkModalIcon, { backgroundColor: T.purpleDim }]}>
+                            <MaterialCommunityIcons name="rocket-launch-outline" size={32} color={T.purple} />
+                        </View>
+                        <Text style={s.darkModalTitle}>Coming Soon</Text>
+                        <Text style={s.darkModalBody}>Premium membership will be available shortly. Stay tuned!</Text>
+                        <TouchableOpacity style={[s.darkBtnPrimary, { width: '100%', justifyContent: 'center' }]} onPress={() => setComingSoonVisible(false)}>
+                            <Text style={s.darkBtnPrimaryText}>Got It</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* ── SIDEBAR DRAWER ── */}
+            {sidebarVisible && (
+                <>
+                    <Animated.View
+                        style={[s.sidebarOverlay, { opacity: overlayAnim }]}
+                        pointerEvents="auto"
+                    >
+                        <TouchableOpacity style={s.flex1} activeOpacity={1} onPress={closeSidebar} />
+                    </Animated.View>
+
+                    <Animated.View style={[s.sidebar, { transform: [{ translateX: sidebarAnim }] }]}>
+                        <LinearGradient colors={[T.greenDim, "transparent"]} style={s.sidebarHeader}>
+                            <View style={s.sidebarUserRow}>
+                                <View style={s.sidebarAvatar}>
+                                    <Text style={s.sidebarAvatarText}>
+                                        {userName.charAt(0).toUpperCase()}
+                                    </Text>
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={s.sidebarName}>{userName}</Text>
+                                    <Text style={s.sidebarEmail} numberOfLines={1}>{userEmail}</Text>
+                                </View>
+                                <TouchableOpacity onPress={closeSidebar} style={s.sidebarCloseBtn}>
+                                    <Feather name="x" size={18} color={T.textMuted} />
+                                </TouchableOpacity>
+                            </View>
+                            <View style={s.sidebarWalletPill}>
+                                <MaterialCommunityIcons name="wallet-outline" size={15} color={T.green} />
+                                <Text style={s.sidebarWalletText}>₹{walletBalance.toFixed(2)}</Text>
+                                <View style={s.sidebarWalletDivider} />
+                                <Ionicons name="flame" size={14} color={T.green} />
+                                <Text style={s.sidebarWalletText}>{streak} Day Streak</Text>
+                            </View>
+                        </LinearGradient>
+
+                        <View style={s.sidebarNav}>
+                            <Text style={s.sidebarNavTitle}>Navigation</Text>
+                            {[
+                                { icon: "view-dashboard-outline", label: "Dashboard", route: null, lib: "mci" },
+                                { icon: "target", label: "Pick Number", route: "/draw", lib: "mci" },
+                                { icon: "wallet-outline", label: "Wallet", route: "/wallet", lib: "mci" },
+                                { icon: "trophy-outline", label: "Winners", route: "/winners", lib: "mci" },
+                                { icon: "account-group-outline", label: "Referrals", route: "/referral", lib: "mci" },
+                                { icon: "account-outline", label: "Profile", route: "/profile", lib: "mci" },
+                            ].map((item, i) => (
+                                <TouchableOpacity
+                                    key={i}
+                                    style={[s.sidebarNavItem, item.route === null && { backgroundColor: T.greenDim, borderColor: T.green + "25" }]}
+                                    onPress={() => {
+                                        closeSidebar();
+                                        if (item.route) router.push(item.route);
+                                    }}
+                                    activeOpacity={0.75}
+                                >
+                                    <MaterialCommunityIcons
+                                        name={item.icon as any}
+                                        size={20}
+                                        color={item.route === null ? T.green : T.textSec}
+                                    />
+                                    <Text style={[s.sidebarNavLabel, item.route === null && { color: T.green }]}>
+                                        {item.label}
+                                    </Text>
+                                    {item.route !== null && <Feather name="chevron-right" size={14} color={T.textMuted} />}
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        <TouchableOpacity
+                            style={s.sidebarLogout}
+                            onPress={async () => {
+                                closeSidebar();
+                                await AuthService.logout();
+                                router.replace("/auth/login");
+                            }}
+                        >
+                            <Feather name="log-out" size={18} color={T.red} />
+                            <Text style={s.sidebarLogoutText}>Sign Out</Text>
+                        </TouchableOpacity>
+                    </Animated.View>
+                </>
             )}
-          </View>
-          <View style={styles.modalFooter}>
-            <Text style={styles.countdownText}>⏳ {adCountdown}s remaining</Text>
-            <TouchableOpacity style={styles.markDoneBtn} onPress={handleAdComplete}>
-              <Text style={styles.markDoneBtnText}>✅ Mark Ad as Watched</Text>
-            </TouchableOpacity>
-          </View>
         </View>
-      </Modal>
-    </View>
-  );
+    );
 }
 
-// Reusable Components
+// ─── REUSABLE UI COMPONENTS ──
 
-function InfoCard({ label, value, sub, children }: any) {
-  return (
-    <View style={styles.infoCard}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      {children ? children : <Text style={styles.infoValue}>{value}</Text>}
-      {sub && <Text style={styles.infoSub}>{sub}</Text>}
-    </View>
-  );
+function GlassCard({ style, children }: { style?: any; children: React.ReactNode }) {
+    return (
+        <View style={[s.glassCard, style]}>
+            {children}
+        </View>
+    );
 }
 
-function QuickAction({ icon, title, desc, onPress }: any) {
-  return (
-    <TouchableOpacity style={styles.qaCard} onPress={onPress}>
-      <Text style={styles.qaIcon}>{icon}</Text>
-      <Text style={styles.qaTitle}>{title}</Text>
-      <Text style={styles.qaDesc}>{desc}</Text>
-    </TouchableOpacity>
-  );
+function SectionHeader({ title, icon }: { title: string; icon: string }) {
+    return (
+        <View style={s.sectionHeader}>
+            <Text style={s.sectionHeaderText}>{icon} {title}</Text>
+        </View>
+    );
 }
 
-function ProgressBar({ label, current, max, color }: any) {
-  const percent = Math.min((current / max) * 100, 100);
-  return (
-    <View style={styles.progressContainer}>
-      <View style={styles.progressLabelRow}>
-        <Text style={styles.progressLabel}>{label}</Text>
-        <Text style={styles.progressLabel}>{current}/{max}</Text>
-      </View>
-      <View style={styles.progressBarBg}>
-        <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: color }]} />
-      </View>
-    </View>
-  );
+function StatTrioCard({ icon, value, label, accent, dim }: { icon: React.ReactNode; value: string; label: string; accent: string; dim: string }) {
+    return (
+        <View style={[s.trioCard, { borderColor: accent + "30", backgroundColor: dim }]}>
+            {icon}
+            <Text style={[s.trioValue, { color: accent }]}>{value}</Text>
+            <Text style={s.trioLabel}>{label}</Text>
+        </View>
+    );
 }
 
-function WinnerRow({ initials, name, number, amount }: any) {
-  return (
-    <View style={styles.winnerRow}>
-      <View style={styles.wAvatar}>
-        <Text style={styles.wAvatarText}>{initials}</Text>
-      </View>
-      <View style={styles.wInfo}>
-        <Text style={styles.wName}>{name}</Text>
-        <Text style={styles.wNum}>Winning #{number}</Text>
-      </View>
-      <Text style={styles.wAmount}>+₹{amount}</Text>
-    </View>
-  );
+function CountCell({ value, unit }: { value: string; unit: string }) {
+    return (
+        <View style={s.countCell}>
+            <Text style={s.countCellValue}>{value}</Text>
+            <Text style={s.countCellUnit}>{unit}</Text>
+        </View>
+    );
 }
 
-function TabItem({ icon, label, active, onPress }: any) {
-  return (
-    <TouchableOpacity style={styles.tabItem} onPress={onPress}>
-      <Text style={[styles.tabIcon, active && { color: Colors.primary }]}>{icon}</Text>
-      <Text style={[styles.tabLabel, active && { color: Colors.primary }]}>{label}</Text>
-    </TouchableOpacity>
-  );
+function FeatureCard({ gradient, icon, title, sub, onPress }: {
+    gradient: string[]; icon: React.ReactNode; title: string; sub: string; onPress: () => void;
+}) {
+    return (
+        <TouchableOpacity style={s.featureCard} onPress={onPress} activeOpacity={0.8}>
+            <LinearGradient colors={gradient} style={s.featureGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+                {icon}
+                <Text style={s.featureTitle}>{title}</Text>
+                <Text style={s.featureSub}>{sub}</Text>
+            </LinearGradient>
+        </TouchableOpacity>
+    );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  header: {
-    padding: 20,
-    paddingTop: 50,
-  },
-  welcomeText: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#1E293B",
-  },
-  nameHighlight: {
-    color: Colors.primary,
-  },
-  subtitle: {
-    color: "#64748B",
-    marginTop: 4,
-  },
-  statRow: {
-    flexDirection: "row",
-    marginTop: 20,
-    gap: 10,
-  },
-  statCard: {
-    flex: 1,
-    padding: 15,
-    borderRadius: 16,
-    alignItems: "center",
-    borderWidth: 1,
-  },
-  prizeCard: {
-    borderColor: "#FDE68A",
-  },
-  streakCard: {
-    borderColor: "#FECACA",
-  },
-  walletCard: {
-    backgroundColor: "#fff",
-    borderColor: "#E2E8F0",
-  },
-  statIcon: {
-    fontSize: 20,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#64748B",
-    fontWeight: "600",
-    textTransform: "uppercase",
-    marginTop: 4,
-  },
-  statValueGold: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#B45309",
-  },
-  statValueStreak: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#F97316",
-  },
-  statValuePurple: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: Colors.primary,
-  },
-  infoRow: {
-    flexDirection: "row",
-    paddingHorizontal: 20,
-    gap: 10,
-  },
-  infoCard: {
-    flex: 1,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  infoLabel: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#94A3B8",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  infoValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginTop: 4,
-  },
-  infoSub: {
-    fontSize: 11,
-    color: "#94A3B8",
-    marginTop: 4,
-  },
-  statusBadge: {
-    marginTop: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    alignSelf: "flex-start",
-  },
-  badgeSuccess: {
-    backgroundColor: "#DCFCE7",
-  },
-  badgePending: {
-    backgroundColor: "#FEF3C7",
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#15803D",
-  },
-  ctaRow: {
-    flexDirection: "row",
-    marginHorizontal: 20,
-    marginTop: 20,
-    gap: 10,
-  },
-  ctaButton: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  ctaButtonText: {
-    fontWeight: "700",
-    fontSize: 15,
-    color: "#1E293B",
-  },
-  ctaButtonTextLight: {
-    fontWeight: "700",
-    fontSize: 15,
-    color: "#fff",
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginHorizontal: 20,
-    marginTop: 25,
-    marginBottom: 10,
-  },
-  quickActionsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: 20,
-    gap: 10,
-  },
-  qaCard: {
-    width: "30%",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 15,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    marginBottom: 10,
-  },
-  qaIcon: {
-    fontSize: 24,
-  },
-  qaTitle: {
-    fontWeight: "600",
-    fontSize: 13,
-    marginTop: 6,
-  },
-  qaDesc: {
-    fontSize: 10,
-    color: "#94A3B8",
-    marginTop: 2,
-  },
-  cardsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: 20,
-    gap: 12,
-    marginTop: 10,
-  },
-  dashCard: {
-    width: "47%",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    marginBottom: 12,
-  },
-  cardTitle: {
-    fontWeight: "700",
-    fontSize: 15,
-    marginBottom: 10,
-  },
-  balanceAmount: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: Colors.primary,
-  },
-  totalEarned: {
-    fontSize: 12,
-    color: "#94A3B8",
-  },
-  progressContainer: {
-    marginVertical: 10,
-  },
-  progressLabelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  progressLabel: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  progressBarBg: {
-    height: 6,
-    backgroundColor: "#F1F5F9",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  cardButton: {
-    backgroundColor: "#F5F3FF",
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: "center",
-    marginTop: 10,
-  },
-  cardButtonText: {
-    fontWeight: "600",
-    color: Colors.primary,
-    fontSize: 13,
-  },
-  streakIcon: {
-    fontSize: 40,
-    textAlign: "center",
-  },
-  streakText: {
-    fontWeight: "700",
-    textAlign: "center",
-    marginVertical: 5,
-  },
-  streakHint: {
-    fontSize: 11,
-    color: "#94A3B8",
-    textAlign: "center",
-    marginTop: 5,
-  },
-  refCodeBox: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "#E2E8F0",
-    marginBottom: 10,
-  },
-  refCode: {
-    fontFamily: "monospace",
-    fontWeight: "700",
-    color: Colors.primary,
-  },
-  copyBtn: {
-    backgroundColor: "#EDE9FE",
-    paddingHorizontal: 10,
-    borderRadius: 4,
-  },
-  copyBtnText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  refStats: {
-    fontSize: 12,
-    color: "#64748B",
-    marginBottom: 10,
-  },
-  waButton: {
-    backgroundColor: "#DCFCE7",
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  waButtonText: {
-    fontWeight: "600",
-    color: "#15803D",
-    fontSize: 13,
-  },
-  winnerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-    gap: 10,
-  },
-  wAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  wAvatarText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 12,
-  },
-  wInfo: {
-    flex: 1,
-  },
-  wName: {
-    fontWeight: "600",
-    fontSize: 13,
-  },
-  wNum: {
-    fontSize: 11,
-    color: "#94A3B8",
-  },
-  wAmount: {
-    fontWeight: "700",
-    color: "#22C55E",
-    fontSize: 14,
-  },
-  resultChips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  resultChip: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  chipText: {
-    fontSize: 11,
-    color: "#64748B",
-    fontWeight: "500",
-  },
-  chipNum: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: Colors.primary,
-  },
-  chipSource: {
-    fontSize: 10,
-    color: "#94A3B8",
-  },
-  luckyNumbersRow: {
-    flexDirection: "row",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  luckyChip: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#FEF3C7",
-    borderWidth: 2,
-    borderColor: "#FDE68A",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  luckyChipText: {
-    fontWeight: "700",
-    color: "#92400E",
-  },
-  rewardsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    marginBottom: 15,
-  },
-  rewardItem: {
-    alignItems: "center",
-  },
-  rewardEmoji: {
-    fontSize: 24,
-  },
-  claimButton: {
-    backgroundColor: "#F5F3FF",
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  claimButtonText: {
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  premiumBanner: {
-    margin: 20,
-    borderRadius: 20,
-    padding: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 2,
-    borderColor: "#DDD6FE",
-  },
-  premiumBadge: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 20,
-    alignSelf: "flex-start",
-    marginBottom: 8,
-  },
-  premiumBadgeText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 12,
-  },
-  premiumTitle: {
-    fontWeight: "700",
-    fontSize: 16,
-    marginBottom: 4,
-  },
-  premiumDesc: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  upgradeButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 20,
-  },
-  upgradeButtonText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  bottomNav: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-    paddingBottom: 20,
-    paddingTop: 10,
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
-  tabItem: {
-    alignItems: "center",
-  },
-  tabIcon: {
-    fontSize: 22,
-    color: "#94A3B8",
-  },
-  tabLabel: {
-    fontSize: 10,
-    color: "#94A3B8",
-    fontWeight: "500",
-  },
-  centerTab: {
-    position: "relative",
-    top: -15,
-  },
-  centerTabGradient: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#FBBF24",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  centerTabIcon: {
-    fontSize: 24,
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: "#fff",
-    paddingTop: 50,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  modalCloseBtn: {
-    fontSize: 22,
-    color: "#64748B",
-  },
-  webviewContainer: {
-    flex: 1,
-    position: "relative",
-  },
-  webviewLoader: {
-    position: "absolute",
-    top: "50%",
-    left: "50%",
-    marginLeft: -15,
-    marginTop: -15,
-  },
-  modalFooter: {
-    padding: 20,
-    borderTopWidth: 1,
-    borderColor: "#E2E8F0",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  countdownText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  markDoneBtn: {
-    backgroundColor: "#FBBF24",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 30,
-  },
-  markDoneBtnText: {
-    fontWeight: "700",
-    color: "#1E293B",
-  },
+function QAItem({ icon, label, sub, onPress }: { icon: React.ReactNode; label: string; sub: string; onPress: () => void }) {
+    return (
+        <TouchableOpacity style={s.qaItem} onPress={onPress} activeOpacity={0.75}>
+            <View style={s.qaIconWrap}>{icon}</View>
+            <Text style={s.qaLabel}>{label}</Text>
+            <Text style={s.qaSub}>{sub}</Text>
+        </TouchableOpacity>
+    );
+}
+
+function MiniProgress({ label, current, max, color }: { label: string; current: number; max: number; color: string }) {
+    const pct = Math.min((current / max) * 100, 100);
+    return (
+        <View style={s.miniProg}>
+            <View style={s.miniProgLabels}>
+                <Text style={s.miniProgLabel}>{label}</Text>
+                <Text style={s.miniProgLabel}>{current.toFixed(0)}/{max}</Text>
+            </View>
+            <View style={s.miniProgBar}>
+                <View style={[s.miniProgFill, { width: `${pct}%`, backgroundColor: color }]} />
+            </View>
+        </View>
+    );
+}
+
+function WinnerRow({ rank, initials, name, number, amount }: { rank: number; initials: string; name: string; number: number; amount: number }) {
+    const rankColors = ["#F5C451", "#B5B5B5", "#CD7F32"];
+    return (
+        <View style={s.winnerRow}>
+            <View style={[s.winnerRank, { backgroundColor: (rankColors[rank - 1] || T.textMuted) + "20" }]}>
+                <Text style={[s.winnerRankText, { color: rankColors[rank - 1] || T.textMuted }]}>#{rank}</Text>
+            </View>
+            <View style={[s.winnerAvatar, { backgroundColor: T.purple + "30" }]}>
+                <Text style={s.winnerAvatarText}>{initials}</Text>
+            </View>
+            <View style={s.winnerInfo}>
+                <Text style={s.winnerName}>{name}</Text>
+                <Text style={s.winnerNum}>Winning #{number}</Text>
+            </View>
+            <Text style={s.winnerAmount}>+₹{amount.toLocaleString('en-IN')}</Text>
+        </View>
+    );
+}
+
+function PerfCard({ icon, value, label, accent }: { icon: string; value: number; label: string; accent?: string }) {
+    return (
+        <GlassCard style={s.perfCard}>
+            <Text style={s.perfIcon}>{icon}</Text>
+            <Text style={[s.perfValue, { color: accent || T.white }]}>{value}</Text>
+            <Text style={s.perfLabel}>{label}</Text>
+        </GlassCard>
+    );
+}
+
+function NavTab({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress?: () => void }) {
+    return (
+        <TouchableOpacity style={s.navTab} onPress={onPress} activeOpacity={0.7}>
+            {icon}
+            <Text style={s.navTabLabel}>{label}</Text>
+        </TouchableOpacity>
+    );
+}
+
+// ─── STYLESHEET ─────
+const s = StyleSheet.create({
+    flex1: { flex: 1 },
+    center: { justifyContent: 'center', alignItems: 'center' },
+
+    loadingLogoWrap: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    loadingLogoText: { fontSize: 28, fontWeight: '800', color: T.white, letterSpacing: 1 },
+    loadingLabel: { marginTop: 12, color: T.textMuted, fontSize: 14 },
+
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingTop: 54,
+        paddingBottom: 16,
+    },
+    headerIconBtn: {
+        width: 38, height: 38,
+        borderRadius: 12,
+        backgroundColor: T.glass,
+        borderWidth: 1, borderColor: T.glassBorder,
+        justifyContent: 'center', alignItems: 'center',
+    },
+    headerCenter: { flexDirection: 'row', alignItems: 'center' },
+    headerLogo: { fontSize: 20, fontWeight: '800', color: T.white, letterSpacing: 0.5 },
+    headerRight: { flexDirection: 'row', alignItems: 'center' },
+    walletBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: T.greenDim,
+        borderWidth: 1, borderColor: T.green + "30",
+        borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, gap: 5,
+    },
+    walletAmount: { fontSize: 14, fontWeight: '700', color: T.green },
+
+    greetRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginHorizontal: 20, marginBottom: 18,
+    },
+    greetHi: { fontSize: 20, fontWeight: '700', color: T.white },
+    greetSub: { fontSize: 12, color: T.textMuted, marginTop: 2 },
+    entryBadge: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1,
+    },
+    entryBadgeGreen: { backgroundColor: T.greenDim, borderColor: T.green + "30" },
+    entryBadgeGold: { backgroundColor: T.goldDim, borderColor: T.gold + "30" },
+    entryBadgeText: { fontSize: 12, fontWeight: '600' },
+
+    statsRow: { flexDirection: 'row', marginHorizontal: 20, gap: 10, marginBottom: 14 },
+    trioCard: {
+        flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6,
+        borderRadius: 18, borderWidth: 1, gap: 4,
+    },
+    trioValue: { fontSize: 16, fontWeight: '800' },
+    trioLabel: { fontSize: 10, color: T.textMuted, fontWeight: '600', textTransform: 'uppercase', textAlign: 'center' },
+
+    glassCard: {
+        backgroundColor: T.glass,
+        borderWidth: 1, borderColor: T.glassBorder,
+        borderRadius: 22, marginHorizontal: 20, marginBottom: 14,
+        padding: 18,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+        elevation: 6,
+    },
+
+    countdownCard: { alignItems: 'center' },
+    countdownLabel: { fontSize: 12, color: T.textMuted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 14 },
+    countdownRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    countCell: { alignItems: 'center', minWidth: 64, backgroundColor: T.bgCard, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: T.glassBorder },
+    countCellValue: { fontSize: 32, fontWeight: '800', color: T.green, letterSpacing: 2 },
+    countCellUnit: { fontSize: 9, color: T.textMuted, fontWeight: '700', letterSpacing: 1, marginTop: 2 },
+    countdownColon: { fontSize: 28, fontWeight: '800', color: T.green, marginTop: -8 },
+    countdownHint: { marginTop: 12, fontSize: 11, color: T.textMuted, textAlign: 'center' },
+
+    ctaWrapper: { marginHorizontal: 20, marginBottom: 10 },
+    ctaMain: {
+        borderRadius: 24, paddingVertical: 22, paddingHorizontal: 24,
+        shadowColor: T.green, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 16, elevation: 10,
+    },
+    ctaInner: { flexDirection: 'row', alignItems: 'center' },
+    ctaTitle: { fontSize: 22, fontWeight: '900', color: '#0a1a00', letterSpacing: 1 },
+    ctaSub: { fontSize: 12, color: '#2d4a00', marginTop: 3 },
+
+    pickSecondaryBtn: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        gap: 8, marginHorizontal: 20, marginBottom: 20,
+        paddingVertical: 12, borderRadius: 30,
+        backgroundColor: T.purpleDim,
+        borderWidth: 1, borderColor: T.purple + "30",
+    },
+    pickSecondaryText: { fontSize: 14, fontWeight: '600', color: T.purple },
+
+    infoRow: { flexDirection: 'row', marginHorizontal: 20, gap: 10, marginBottom: 14 },
+    infoCard: {
+        flex: 1, padding: 14, borderRadius: 18, borderWidth: 1,
+        backgroundColor: T.glass, gap: 3,
+        shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 3,
+    },
+    infoCardLabel: { fontSize: 9, color: T.textMuted, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 },
+    infoCardValue: { fontSize: 20, fontWeight: '800' },
+    infoCardSub: { fontSize: 9, color: T.textMuted },
+
+    extraPicksBanner: {
+        borderColor: T.gold + "30",
+    },
+    extraPicksLeft: { flexDirection: 'row', alignItems: 'center' },
+    extraPicksTitle: { fontSize: 14, fontWeight: '700' },
+    extraPicksSub: { fontSize: 12, color: T.textMuted, marginTop: 2 },
+
+    featureRow: { flexDirection: 'row', marginHorizontal: 20, gap: 10, marginBottom: 8 },
+    featureCard: { flex: 1, borderRadius: 18, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+    featureGrad: { padding: 16, gap: 6, minHeight: 110, justifyContent: 'flex-end' },
+    featureTitle: { fontSize: 13, fontWeight: '800', color: '#fff' },
+    featureSub: { fontSize: 10, color: 'rgba(255,255,255,0.7)' },
+
+    sectionHeader: { marginHorizontal: 20, marginTop: 8, marginBottom: 12 },
+    sectionHeaderText: { fontSize: 16, fontWeight: '700', color: T.white },
+
+    qaGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 20, gap: 10, marginBottom: 14 },
+    qaItem: {
+        width: (SCREEN_WIDTH - 40 - 30) / 4,
+        backgroundColor: T.glass, borderWidth: 1, borderColor: T.glassBorder,
+        borderRadius: 16, padding: 12, alignItems: 'center', gap: 4,
+    },
+    qaIconWrap: {
+        width: 40, height: 40, borderRadius: 20,
+        backgroundColor: T.bgCard, justifyContent: 'center', alignItems: 'center',
+        marginBottom: 2,
+    },
+    qaLabel: { fontSize: 11, fontWeight: '700', color: T.white, textAlign: 'center' },
+    qaSub: { fontSize: 9, color: T.textMuted, textAlign: 'center' },
+
+    dualCardRow: { flexDirection: 'row', marginHorizontal: 20, gap: 12, marginBottom: 8 },
+    dualCard: {
+        flex: 1, marginHorizontal: 0,
+    },
+    dualCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+    dualCardTitle: { fontSize: 12, fontWeight: '700', color: T.textSec, textTransform: 'uppercase', letterSpacing: 0.5 },
+    walletBig: { fontSize: 26, fontWeight: '900', color: T.green },
+    walletEarned: { fontSize: 10, color: T.textMuted, marginTop: 2 },
+    dualCardBtn: {
+        borderWidth: 1, borderRadius: 12, paddingVertical: 8, alignItems: 'center', marginTop: 8,
+    },
+    dualCardBtnText: { fontSize: 12, fontWeight: '700' },
+    streakBig: { fontSize: 36, textAlign: 'center' },
+    streakDays: { fontSize: 18, fontWeight: '800', color: T.white, textAlign: 'center', marginBottom: 4 },
+    streakHint: { fontSize: 10, color: T.textMuted, textAlign: 'center', marginTop: 4 },
+
+    miniProg: { marginTop: 10 },
+    miniProgLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+    miniProgLabel: { fontSize: 10, color: T.textMuted },
+    miniProgBar: { height: 4, backgroundColor: T.bgCard, borderRadius: 2, overflow: 'hidden' },
+    miniProgFill: { height: '100%', borderRadius: 2 },
+
+    winnersCard: {},
+    winnerRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: T.divider, gap: 10 },
+    winnerRank: { width: 28, height: 28, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+    winnerRankText: { fontSize: 11, fontWeight: '800' },
+    winnerAvatar: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+    winnerAvatarText: { fontSize: 12, fontWeight: '700', color: T.purple },
+    winnerInfo: { flex: 1 },
+    winnerName: { fontSize: 13, fontWeight: '600', color: T.white },
+    winnerNum: { fontSize: 11, color: T.textMuted },
+    winnerAmount: { fontSize: 14, fontWeight: '800', color: '#22C55E' },
+    viewAllBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 14, paddingTop: 10 },
+    viewAllText: { fontSize: 13, fontWeight: '600', color: T.green },
+    emptyState: { alignItems: 'center', paddingVertical: 24, gap: 8 },
+    emptyStateText: { color: T.textMuted, fontSize: 13 },
+
+    referralCard: {},
+    refCodeRow: { marginBottom: 14 },
+    refCodeLabel: { fontSize: 10, color: T.textMuted, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 },
+    refCodeBox: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        backgroundColor: T.bgCard, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
+        borderWidth: 1, borderStyle: 'dashed', borderColor: T.green + "40",
+    },
+    refCode: { fontSize: 16, fontWeight: '800', color: T.green, letterSpacing: 2 },
+    copyBtn: {
+        width: 32, height: 32, borderRadius: 8,
+        backgroundColor: T.greenDim, justifyContent: 'center', alignItems: 'center',
+    },
+    refStatsRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 14, gap: 20 },
+    refStat: { alignItems: 'center' },
+    refStatValue: { fontSize: 22, fontWeight: '800', color: T.white },
+    refStatLabel: { fontSize: 11, color: T.textMuted, marginTop: 2 },
+    refStatDivider: { width: 1, height: 30, backgroundColor: T.divider },
+    waBtn: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+        paddingVertical: 12, borderRadius: 12,
+        backgroundColor: T.glass, borderWidth: 1, borderColor: T.glassBorder,
+        marginBottom: 8,
+    },
+    waBtnText: { fontSize: 13, fontWeight: '600', color: T.textSec },
+
+    perfRow: { flexDirection: 'row', marginHorizontal: 20, gap: 10, marginBottom: 14 },
+    perfCard: { flex: 1, marginHorizontal: 0, alignItems: 'center', paddingVertical: 18 },
+    perfIcon: { fontSize: 28, marginBottom: 6 },
+    perfValue: { fontSize: 24, fontWeight: '900' },
+    perfLabel: { fontSize: 10, color: T.textMuted, marginTop: 3, fontWeight: '600', textTransform: 'uppercase' },
+
+    premiumBanner: { padding: 0, overflow: 'hidden' },
+    premiumGrad: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        padding: 20, borderRadius: 22,
+    },
+    premiumLeft: { flex: 1 },
+    premiumBadge: {
+        backgroundColor: T.purple, borderRadius: 20,
+        paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start', marginBottom: 8,
+    },
+    premiumBadgeText: { fontSize: 10, fontWeight: '800', color: '#fff', letterSpacing: 1 },
+    premiumTitle: { fontSize: 16, fontWeight: '800', color: T.white, marginBottom: 4 },
+    premiumSub: { fontSize: 11, color: T.textMuted },
+    premiumBtn: {
+        backgroundColor: T.purple, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center',
+        shadowColor: T.purple, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 8, elevation: 6,
+    },
+    premiumBtnText: { fontSize: 13, fontWeight: '800', color: '#fff' },
+    premiumBtnPrice: { fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 2 },
+
+    bottomNav: {
+        position: 'absolute', bottom: 0, left: 0, right: 0,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
+        backgroundColor: "#111114",
+        borderTopWidth: 1, borderTopColor: T.divider,
+        paddingBottom: 24, paddingTop: 12,
+        shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.4, shadowRadius: 12, elevation: 20,
+    },
+    navTab: {
+        alignItems: 'center', justifyContent: 'center',
+        paddingVertical: 4,
+        flex: 1,
+    },
+    navTabLabel: {
+        fontSize: 10,
+        color: T.textMuted,
+        fontWeight: '500',
+        marginTop: 4,
+    },
+
+    moreMenuContainer: {
+        backgroundColor: "#18181C",
+        borderWidth: 1, borderColor: T.glassBorder,
+        borderRadius: 20,
+        paddingVertical: 10,
+        paddingHorizontal: 5,
+        width: 200,
+    },
+    moreMenuItem: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        paddingVertical: 14, paddingHorizontal: 16,
+        borderRadius: 12,
+        marginVertical: 2,
+    },
+    moreMenuText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: T.white,
+    },
+
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+    darkModal: {
+        backgroundColor: "#18181C",
+        borderWidth: 1, borderColor: T.glassBorder,
+        borderRadius: 28, padding: 28, width: '100%', alignItems: 'center',
+    },
+    darkModalIcon: {
+        width: 68, height: 68, borderRadius: 34,
+        backgroundColor: T.goldDim, justifyContent: 'center', alignItems: 'center', marginBottom: 16,
+    },
+    darkModalTitle: { fontSize: 20, fontWeight: '800', color: T.white, textAlign: 'center', marginBottom: 8 },
+    darkModalBody: { fontSize: 14, color: T.textSec, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
+    darkModalBtns: { flexDirection: 'row', width: '100%', gap: 10 },
+    darkBtnGhost: {
+        flex: 1, paddingVertical: 14, borderRadius: 30,
+        borderWidth: 1, borderColor: T.glassBorder, alignItems: 'center',
+    },
+    darkBtnGhostText: { fontSize: 14, fontWeight: '700', color: T.textSec },
+    darkBtnPrimary: {
+        flex: 1, paddingVertical: 14, borderRadius: 30,
+        backgroundColor: T.green, alignItems: 'center', flexDirection: 'row', justifyContent: 'center',
+    },
+    darkBtnPrimaryText: { fontSize: 14, fontWeight: '800', color: '#0a1a00' },
+
+    inputLabel: { fontSize: 12, fontWeight: '600', color: T.textSec, marginBottom: 6, alignSelf: 'flex-start', width: '100%' },
+    darkInput: {
+        width: '100%',
+        backgroundColor: T.bgCard, borderWidth: 1, borderColor: T.glassBorder,
+        borderRadius: 14, padding: 14, fontSize: 14, color: T.white, marginBottom: 12,
+    },
+
+    sidebarOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        zIndex: 100,
+    },
+    sidebar: {
+        position: 'absolute', top: 0, left: 0, bottom: 0,
+        width: SCREEN_WIDTH * 0.78,
+        backgroundColor: "#111114",
+        borderRightWidth: 1, borderRightColor: T.glassBorder,
+        zIndex: 101,
+        shadowColor: '#000', shadowOffset: { width: 6, height: 0 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 30,
+    },
+    sidebarHeader: {
+        paddingTop: 54, paddingHorizontal: 20, paddingBottom: 18,
+        borderBottomWidth: 1, borderBottomColor: T.divider,
+    },
+    sidebarUserRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+    sidebarAvatar: {
+        width: 46, height: 46, borderRadius: 23,
+        backgroundColor: T.greenDim, borderWidth: 2, borderColor: T.green + "50",
+        justifyContent: 'center', alignItems: 'center',
+    },
+    sidebarAvatarText: { fontSize: 20, fontWeight: '800', color: T.green },
+    sidebarName: { fontSize: 16, fontWeight: '800', color: T.white },
+    sidebarEmail: { fontSize: 11, color: T.textMuted, marginTop: 2 },
+    sidebarCloseBtn: {
+        width: 32, height: 32, borderRadius: 16,
+        backgroundColor: T.glass, borderWidth: 1, borderColor: T.glassBorder,
+        justifyContent: 'center', alignItems: 'center',
+    },
+    sidebarWalletPill: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        backgroundColor: T.bgCard, borderRadius: 12, borderWidth: 1, borderColor: T.green + "20",
+        paddingHorizontal: 12, paddingVertical: 8,
+    },
+    sidebarWalletText: { fontSize: 12, fontWeight: '700', color: T.white },
+    sidebarWalletDivider: { width: 1, height: 14, backgroundColor: T.divider, marginHorizontal: 4 },
+    sidebarNav: { paddingHorizontal: 16, paddingTop: 14, flex: 1 },
+    sidebarNavTitle: {
+        fontSize: 10, fontWeight: '800', color: T.textMuted,
+        textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8,
+    },
+    sidebarNavItem: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        paddingVertical: 11, paddingHorizontal: 12, borderRadius: 14,
+        marginBottom: 4, borderWidth: 1, borderColor: 'transparent',
+    },
+    sidebarNavLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: T.textSec },
+    sidebarLogout: {
+        flexDirection: 'row', alignItems: 'center', gap: 10,
+        marginHorizontal: 16, marginBottom: 40,
+        paddingVertical: 14, paddingHorizontal: 16,
+        backgroundColor: "rgba(255,92,92,0.08)",
+        borderRadius: 14, borderWidth: 1, borderColor: T.red + "25",
+    },
+    sidebarLogoutText: { fontSize: 14, fontWeight: '700', color: T.red },
 });
