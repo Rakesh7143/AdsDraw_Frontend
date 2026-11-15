@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import ApiService from '../../utils/api';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {

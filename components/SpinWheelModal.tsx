@@ -23,7 +23,7 @@ import Colors from '../constants/colors';
 import ApiService from '../utils/api';
 import AuthService from '../utils/auth';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const WHEEL_SIZE = 270;
 const RADIUS = WHEEL_SIZE / 2;

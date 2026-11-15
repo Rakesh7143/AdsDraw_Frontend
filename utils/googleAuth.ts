@@ -1,20 +1,42 @@
 import TokenStorage from "./token";
+import { getDeviceFingerprint } from "./deviceFingerprint";
 
-const BASE_URL = "https://adsdraw.in";
+import { BASE_URL } from '@/constants/config';
 
-export async function loginWithGoogle(idToken: string) {
-  const response = await fetch(`${BASE_URL}/api/auth/google/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id_token: idToken }),
-  });
+type GoogleLoginOptions = {
+  /** Applied only when this Google sign-in creates a new account. */
+  referralCode?: string;
+};
 
-  const data = await response.json();
+export async function loginWithGoogle(idToken: string, options: GoogleLoginOptions = {}) {
+  try {
+    let deviceFingerprint = "";
+    try {
+      deviceFingerprint = await getDeviceFingerprint();
+    } catch {
+      // backend decides whether a missing fingerprint is allowed
+    }
 
-  if (response.ok) {
-    await TokenStorage.saveTokens(data.access, data.refresh);
-    return { success: true, isAdmin: data.user?.is_admin, isNewUser: data.is_new_user };
+    const response = await fetch(`${BASE_URL}/api/auth/google/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_token: idToken,
+        device_fingerprint: deviceFingerprint,
+        referral_code: options.referralCode?.trim() || undefined,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (response.ok) {
+      await TokenStorage.saveTokens(data.access, data.refresh);
+      return { success: true, isAdmin: data.user?.is_admin, isNewUser: data.is_new_user };
+    }
+
+    return { success: false, error: data.message || "Google sign-in failed." };
+  } catch (error) {
+    console.log("Google login error:", error);
+    return { success: false, error: "Could not reach the server. Please check your connection." };
   }
-
-  return { success: false, error: data.message || "Google sign-in failed." };
 }

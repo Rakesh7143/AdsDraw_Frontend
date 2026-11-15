@@ -19,7 +19,7 @@ import {
   View,
 } from 'react-native';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL, WEBSITE_URL } from '@/constants/config';
 const MIN_WITHDRAWAL = 300;
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
@@ -503,7 +503,7 @@ export default function WalletScreen() {
             style={styles.waBtn}
             onPress={() => {
               const message = encodeURIComponent(
-                `Join me on Rozona! Use code: ${referralInfo.referral_code} to get bonus ₹10! Sign up: https://adsdraw.in`
+                `Join me on Rozona! Use code: ${referralInfo.referral_code} to get bonus ₹10! Sign up: ${WEBSITE_URL}`
               );
               Linking.openURL(`whatsapp://send?text=${message}`)
                 .catch(() => Alert.alert('WhatsApp not installed'));

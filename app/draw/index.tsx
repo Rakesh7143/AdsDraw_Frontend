@@ -18,7 +18,7 @@ import {
   View,
 } from 'react-native';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 const DAILY_AD_LIMIT = 2;
 const TOTAL_NUMBERS = 99;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');

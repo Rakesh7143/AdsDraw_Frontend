@@ -3,6 +3,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SUPPORT_EMAIL, WEBSITE_URL } from '@/constants/config';
 
 // ─── DESIGN TOKENS (reuse your existing ones) ──────────────
 const T = {
@@ -174,11 +175,11 @@ export default function TermsScreen() {
           <View style={styles.contactCard}>
             <View style={styles.contactRow}>
               <Text style={styles.contactLabel}>Email:</Text>
-              <Text style={styles.contactValue}>support@adsdraw.in</Text>
+              <Text style={styles.contactValue}>{SUPPORT_EMAIL}</Text>
             </View>
             <View style={styles.contactRow}>
               <Text style={styles.contactLabel}>Website:</Text>
-              <Text style={styles.contactValue}>https://adsdraw.in</Text>
+              <Text style={styles.contactValue}>{WEBSITE_URL}</Text>
             </View>
           </View>
         </Section>

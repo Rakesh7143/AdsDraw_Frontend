@@ -45,10 +45,10 @@ try {
     AdHelper = null;
 }
 
-const BASE_URL = "https://adsdraw.in";
+import { ADMOB_REWARDED_ID, BASE_URL, WEBSITE_URL } from '@/constants/config';
 
 // dev only — switch to your real unit before production (use __DEV__ check)
-const adUnitId = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-2829094250438709/7999410522';
+const adUnitId = __DEV__ ? TestIds.REWARDED : ADMOB_REWARDED_ID;
 
 // ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
 const T = {
@@ -85,21 +85,21 @@ export default function DashboardScreen() {
     const [prizePool, setPrizePool] = useState();
     const [userName, setUserName] = useState("");
     const [userEmail, setUserEmail] = useState("");
-    const [walletBalance, setWalletBalance] = useState();
-    const [totalEarnings, setTotalEarnings] = useState();
-    const [streak, setStreak] = useState();
-    const [longestStreak, setLongestStreak] = useState();
-    const [totalPlays, setTotalPlays] = useState();
-    const [totalWins, setTotalWins] = useState();
+    const [walletBalance, setWalletBalance] = useState<number>(0);
+    const [totalEarnings, setTotalEarnings] = useState<number>(0);
+    const [streak, setStreak] = useState<number>(0);
+    const [longestStreak, setLongestStreak] = useState<number>(0);
+    const [totalPlays, setTotalPlays] = useState<number>(0);
+    const [totalWins, setTotalWins] = useState<number>(0);
     const [todayPick, setTodayPick] = useState<number | null>();
     const [previousWinning, setPreviousWinning] = useState();
     const [entryStatus, setEntryStatus] = useState<"submitted" | "pending" | "not_played">("not_played");
     const [refCode, setRefCode] = useState("");
-    const [refEarnings, setRefEarnings] = useState();
+    const [refEarnings, setRefEarnings] = useState<number>(0);
     const [refCount, setRefCount] = useState();
     const [userId, setUserId] = useState<number | null>(null);
     const [winnerPopupVisible, setWinnerPopupVisible] = useState(false);
-    const [winnerAnnouncement, setWinnerAnnouncement] = useState(null);
+    const [winnerAnnouncement, setWinnerAnnouncement] = useState<{ message?: string; announcement_id?: number } | null>(null);
     const [showLeaderboard, setShowLeaderboard] = useState(false);
 
     const [adCompleted, setAdCompleted] = useState(false);
@@ -816,7 +816,7 @@ export default function DashboardScreen() {
                         <TouchableOpacity
                             style={[s.waBtn, { backgroundColor: "rgba(37,211,102,0.1)", borderColor: "rgba(37,211,102,0.25)" }]}
                             onPress={() => {
-                                const message = `Join me on Rozona! Use code: ${refCode} to get bonus ₹10!\n\nhttps://adsdraw.in`;
+                                const message = `Join me on Rozona! Use code: ${refCode} to get bonus ₹10!\n\n${WEBSITE_URL}`;
                                 if (Platform.OS === 'web') { (window as any).open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank'); }
                                 else { Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert("WhatsApp", "WhatsApp is not installed")); }
                             }}
@@ -948,7 +948,7 @@ export default function DashboardScreen() {
                                     await fetch(`${BASE_URL}/api/winner-popup/seen/`, {
                                         method: 'POST',
                                         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ announcement_id: winnerAnnouncement.announcement_id })
+                                        body: JSON.stringify({ announcement_id: winnerAnnouncement?.announcement_id })
                                     });
                                     setWinnerPopupVisible(false);
                                     router.push('/winners');
@@ -1201,7 +1201,7 @@ function CountCell({ value, unit }: { value: string; unit: string }) {
 }
 
 function FeatureCard({ gradient, icon, title, sub, onPress }: {
-    gradient: string[]; icon: React.ReactNode; title: string; sub: string; onPress: () => void;
+    gradient: readonly [string, string, ...string[]]; icon: React.ReactNode; title: string; sub: string; onPress: () => void;
 }) {
     return (
         <TouchableOpacity style={s.featureCard} onPress={onPress} activeOpacity={0.8}>

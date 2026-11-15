@@ -19,7 +19,7 @@ import {
   View,
 } from "react-native";
 
-const BASE_URL = "https://adsdraw.in";
+import { BASE_URL } from '@/constants/config';
 
 // 🎨 PREMIUM DARK THEME (same as other screens)
 const Theme = {

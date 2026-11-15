@@ -21,7 +21,7 @@ import {
 } from "react-native";
 import { getDeviceFingerprint } from "../../utils/deviceFingerprint";
 
-const BASE_URL = "https://adsdraw.in";
+import { BASE_URL } from '@/constants/config';
 
 // -----------------------------
 // 🎨 PREMIUM DARK THEME
@@ -92,9 +92,9 @@ export default function RegisterScreen() {
       return;
     }
 
-    const result = await loginWithGoogle(googleResult.idToken);
+    const result = await loginWithGoogle(googleResult.idToken, { referralCode });
     if (result.success) {
-      router.replace("/dashboard");
+      router.replace(result.isAdmin ? "/admin" : "/dashboard");
     } else {
       setGeneralError(result.error || "Google sign-in failed.");
     }

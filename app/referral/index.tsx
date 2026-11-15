@@ -19,7 +19,7 @@ import {
     View,
 } from 'react-native';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 const REGISTRATION_BONUS = 10;
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────

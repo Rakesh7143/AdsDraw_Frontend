@@ -1,7 +1,7 @@
 import AuthService from "./auth";
 import TokenStorage from "./token";
 
-const BASE_URL = "https://adsdraw.in";
+import { BASE_URL } from '@/constants/config';
 
 class ApiService {
 

@@ -23,7 +23,7 @@ import PaymentProofModal from './PaymentProofModal'; // ✅ existing import
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SIDEBAR_WIDTH = 260;
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 
 export default function AdminDashboard() {
   // ----- State -----

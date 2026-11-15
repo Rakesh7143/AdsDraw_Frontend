@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import Colors from '../../constants/colors';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 
 export default function ForgotPasswordScreen() {
   const [step, setStep] = useState(1); // 1: email, 2: otp, 3: reset

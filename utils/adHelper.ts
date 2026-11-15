@@ -1,6 +1,6 @@
 import AuthService from './auth';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL } from '@/constants/config';
 
 export const AdHelper = {
     /**

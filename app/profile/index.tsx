@@ -21,7 +21,7 @@ import {
     Linking
 } from 'react-native';
 
-const BASE_URL = 'https://adsdraw.in';
+import { BASE_URL, WEBSITE_URL } from '@/constants/config';
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {
@@ -240,7 +240,7 @@ export default function ProfileScreen() {
         if (!profile?.referral_id) return;
         try {
             await Share.share({
-                message: `Join me on Rozona! Use my referral code: ${profile.referral_id} and get a bonus ₹5!\n\nhttps://adsdraw.in`,
+                message: `Join me on Rozona! Use my referral code: ${profile.referral_id} and get a bonus ₹10!\n\n${WEBSITE_URL}`,
             });
         } catch (error) {
             console.log('Share error:', error);
