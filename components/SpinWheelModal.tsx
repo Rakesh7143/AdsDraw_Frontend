@@ -28,6 +28,7 @@ import Svg, {
 
 import { Brand } from '@/constants/brand';
 import ApiService from '../utils/api';
+import { useAutoAdBlock } from '@/utils/autoInterstitial';
 
 const LOGO = require('@/assets/images/logo.png');
 
@@ -180,6 +181,8 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
   const [reward, setReward] = useState<Reward | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
+  // the wheel is a game: no auto ad while it is open (it waits until the modal closes)
+  useAutoAdBlock('spin-wheel', visible);
 
   const rotation = useRef(new Animated.Value(0)).current;
   const modalScale = useRef(new Animated.Value(0.85)).current;

@@ -27,6 +27,7 @@ import AuditLog from '@/components/admin/AuditLog';
 import CleanupCard from '@/components/admin/CleanupCard';
 import DailyResults from '@/components/admin/DailyResults';
 import DrawControl from '@/components/admin/DrawControl';
+import LiveUsers from '@/components/admin/LiveUsers';
 import PaymentProofModal from '@/components/admin/PaymentProofModal';
 import UserDetailSheet from '@/components/admin/UserDetailSheet';
 import ReferralsSection from '@/components/admin/ReferralsSection';
@@ -57,7 +58,7 @@ import { rememberConsole, switchToUser } from '@/utils/consoleMode';
 import { formatDateTime, getTimeFormatNow, useTimeFormat } from '@/utils/timeFormat';
 
 type SectionKey =
-  | 'stats' | 'setwinner' | 'picks' | 'dailywinners' | 'luckynumbers'
+  | 'stats' | 'live' | 'setwinner' | 'picks' | 'dailywinners' | 'luckynumbers'
   | 'paymentrequests' | 'userwallets' | 'prizeconfig' | 'users' | 'referrals' | 'activity' | 'results' | 'settings' | 'audit';
 
 const NAV: { group: string; items: { key: SectionKey; label: string; icon: string; subtitle: string }[] }[] = [
@@ -65,6 +66,7 @@ const NAV: { group: string; items: { key: SectionKey; label: string; icon: strin
     group: 'Main',
     items: [
       { key: 'stats', label: 'Overview', icon: 'grid-outline', subtitle: 'Platform at a glance' },
+      { key: 'live', label: 'Live users', icon: 'radio-outline', subtitle: 'Who’s online now and daily visitors' },
       { key: 'activity', label: 'Activity', icon: 'pulse-outline', subtitle: 'What users are doing, and data cleanup' },
     ],
   },
@@ -419,6 +421,20 @@ export default function AdminConsole() {
         <Text style={styles.bigMoney}>{inr(stats.total_prize_distributed, 2)}</Text>
       </AdminCard>
 
+      <SectionLabel title="Live now" />
+      <AdminCard>
+        <View style={styles.kvRow}>
+          <KeyValue label="Active now" value={Number(stats.active_now || 0).toLocaleString('en-IN')} valueColor={A.greenDark} />
+          <KeyValue label="Logged in" value={Number(stats.logged_in_users || 0).toLocaleString('en-IN')} />
+          <KeyValue label="Visitors today" value={Number(stats.today_visitors || 0).toLocaleString('en-IN')} />
+        </View>
+        <Pressable onPress={() => go('live')} style={styles.drawHint}>
+          <Ionicons name="analytics-outline" size={16} color={A.indigo} />
+          <Text style={styles.drawHintText}>See who’s online and the daily visitors chart</Text>
+          <Ionicons name="chevron-forward" size={16} color={A.indigo} />
+        </Pressable>
+      </AdminCard>
+
       <SectionLabel title="Today’s draw" />
       <AdminCard>
         <View style={styles.kvRow}>
@@ -747,6 +763,13 @@ export default function AdminConsole() {
   const content = () => {
     switch (active) {
       case 'stats': return renderOverview();
+      case 'live':
+        return (
+          <>
+            <LiveUsers api={api} onOpenUser={setActivityUser} />
+            <UserDetailSheet visible={activityUser !== null} userId={activityUser} onClose={() => setActivityUser(null)} api={api} onChanged={fetchBasics} />
+          </>
+        );
       case 'setwinner': return <DrawControl api={api} onChanged={fetchBasics} />;
       case 'results': return <DailyResults api={api} onChanged={fetchBasics} />;
       case 'settings': return <AdminSettings api={api} />;

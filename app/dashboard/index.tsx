@@ -28,6 +28,7 @@ import {
     TestIds,
 } from 'react-native-google-mobile-ads';
 import SpinWheelModal from '../../components/SpinWheelModal';
+import { markAdShown, useAutoAdBlock } from '@/utils/autoInterstitial';
 import AuthService from "../../utils/auth";
 
 import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -130,6 +131,8 @@ export default function DashboardScreen() {
     const [canWatchAd, setCanWatchAd] = useState(true);
     const [adLimitModalVisible, setAdLimitModalVisible] = useState(false);
     const [checkingAdLimit, setCheckingAdLimit] = useState(false);
+    // user is starting a rewarded ad: don't let the timed interstitial jump in front of it
+    useAutoAdBlock('rewarded-ad', checkingAdLimit || loadingAd || pendingShow);
     const [dailyLimit, setDailyLimit] = useState(2);
     const [extraPicksRemaining, setExtraPicksRemaining] = useState(0);
     const [extraAdsRequired, setExtraAdsRequired] = useState(0);
@@ -407,6 +410,12 @@ export default function DashboardScreen() {
             }
         );
 
+        // a rewarded ad counts as "an ad shown": the timed interstitial waits a full interval after it
+        const unsubOpened = rewarded.addAdEventListener(
+            AdEventType.OPENED,
+            () => markAdShown()
+        );
+
         const unsubClosed = rewarded.addAdEventListener(
             AdEventType.CLOSED,
             () => {
@@ -442,6 +451,7 @@ export default function DashboardScreen() {
         return () => {
             unsubLoaded();
             unsubEarned();
+            unsubOpened();
             unsubClosed();
             unsubError();
         };
@@ -725,6 +735,22 @@ export default function DashboardScreen() {
                         )}
 
                         {/* Home-screen style app icons */}
+                        {/* mini games entry */}
+                        <Pressable onPress={() => router.push("/games" as Href)} accessibilityLabel="Play games and earn coins"
+                            style={({ pressed }) => [{ marginBottom: 18, borderRadius: 20, overflow: "hidden" }, pressed && { opacity: 0.9 }]}>
+                            <LinearGradient colors={["#7C3AED", "#F47A1C"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
+                                <View style={{ width: 52, height: 52, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.22)", alignItems: "center", justifyContent: "center" }}>
+                                    <MaterialCommunityIcons name="gamepad-variant" size={30} color="#fff" />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: "#fff", fontSize: 17, fontWeight: "900" }}>Play games, earn coins</Text>
+                                    <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 12.5, marginTop: 2 }}>7 games · 1000 coins = ₹10 in your wallet</Text>
+                                </View>
+                                <Feather name="chevron-right" size={22} color="#fff" />
+                            </LinearGradient>
+                        </Pressable>
+
                         <SectionLabel title="Quick actions" />
                         <View style={s.iconGrid}>
                             <AppIconTile fill="gold" label="Watch ads" onPress={checkAdLimit}

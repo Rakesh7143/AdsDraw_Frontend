@@ -5,6 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    // games/src is plain browser JavaScript that runs inside a WebView; the bundle is generated from it
+    ignores: ['dist/*', 'games/src/*', 'games/build.js', 'games/bundle.generated.ts'],
   },
 ]);
