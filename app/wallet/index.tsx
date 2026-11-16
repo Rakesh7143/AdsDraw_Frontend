@@ -20,31 +20,35 @@ import {
 } from 'react-native';
 
 import { BASE_URL, WEBSITE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
+import { useTimeFormat } from '@/utils/timeFormat';
+import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 const MIN_WITHDRAWAL = 300;
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {
-  bg: '#09090B',
-  bgCard: '#111114',
-  glass: 'rgba(255,255,255,0.04)',
-  glassBorder: 'rgba(255,255,255,0.08)',
-  green: '#9BE22D',
-  greenGlow: '#B8FF3D',
-  greenDim: 'rgba(155,226,45,0.15)',
-  purple: '#8B5CF6',
+  bg: "#172B4D",
+  bgCard: '#F7FAFC',
+  glass: '#FFFFFF',
+  glassBorder: '#E9ECEF',
+  green: '#2DCE89',
+  greenGlow: '#5BE3A8',
+  greenDim: 'rgba(45,206,137,0.15)',
+  purple: '#5E72E4',
   purpleDim: 'rgba(139,92,246,0.15)',
   blue: '#3B82F6',
   blueDim: 'rgba(59,130,246,0.15)',
-  gold: '#F5C451',
+  gold: '#F5A524',
   goldDim: 'rgba(245,196,81,0.15)',
-  red: '#FF5C5C',
-  white: '#FFFFFF',
-  textSec: '#B5B5B5',
-  textMuted: '#707070',
-  divider: 'rgba(255,255,255,0.08)',
+  red: '#F5365C',
+  white: '#172B4D',
+  textSec: '#525F7F',
+  textMuted: '#8898AA',
+  divider: '#EEF1F6',
 };
 
 export default function WalletScreen() {
+  const tf = useTimeFormat();
   // ─── STATE ─────────────────────────────────────────────
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -205,6 +209,7 @@ export default function WalletScreen() {
   ];
 
   return (
+    <AppBackground>
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -229,7 +234,7 @@ export default function WalletScreen() {
             <Text style={styles.heroBalance}>₹{walletData.available_balance.toFixed(2)}</Text>
             <Text style={styles.heroUpdated}>
               Last updated: {walletData.updated_at
-                ? new Date(walletData.updated_at).toLocaleTimeString('en-IN') : '—'}
+                ? tf.clock(new Date(walletData.updated_at), true) : '—'}
             </Text>
 
             <View style={styles.heroStatsRow}>
@@ -291,14 +296,14 @@ export default function WalletScreen() {
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={isEligible ? [T.green, '#6FCF20'] : ['#2a2a2a', '#1a1a1a']}
+              colors={isEligible ? [T.green, '#16C784'] : ['#2a2a2a', '#1a1a1a']}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={styles.withdrawGradient}
             >
               <MaterialCommunityIcons
                 name="bank-transfer"
                 size={18}
-                color={isEligible ? '#0a1a00' : T.textMuted}
+                color={isEligible ? '#FFFFFF' : T.textMuted}
               />
               <Text style={[styles.withdrawBtnText, !isEligible && { color: T.textMuted }]}>
                 {isEligible ? 'Withdraw Now' : 'Locked'}
@@ -503,7 +508,7 @@ export default function WalletScreen() {
             style={styles.waBtn}
             onPress={() => {
               const message = encodeURIComponent(
-                `Join me on Rozona! Use code: ${referralInfo.referral_code} to get bonus ₹10! Sign up: ${WEBSITE_URL}`
+                `Join me on Roz Pick! Use code: ${referralInfo.referral_code} to get bonus ₹10! Sign up: ${WEBSITE_URL}`
               );
               Linking.openURL(`whatsapp://send?text=${message}`)
                 .catch(() => Alert.alert('WhatsApp not installed'));
@@ -516,6 +521,7 @@ export default function WalletScreen() {
 
       </Animated.View>
     </ScrollView>
+    </AppBackground>
   );
 }
 
@@ -546,10 +552,10 @@ function StatCard({
 
 // ─── STYLES ──────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: T.bg },
-  content: { paddingBottom: 60 },
+  container: { flex: 1, backgroundColor: "transparent" },
+  content: { paddingBottom: TAB_BAR_SPACE },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { marginTop: 12, color: T.textMuted, fontSize: 14 },
+  loadingText: { marginTop: 12, color: 'rgba(255,255,255,0.8)', fontSize: 14 },
 
   /* Hero Card */
   heroCard: {
@@ -560,6 +566,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: T.glassBorder,
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
   },
   heroGlow: { padding: 24, alignItems: 'center' },
   heroHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
@@ -578,6 +585,7 @@ const styles = StyleSheet.create({
   /* Glass Card */
   glassCard: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 24,
@@ -607,10 +615,10 @@ const styles = StyleSheet.create({
   withdrawBtn: { borderRadius: 30, overflow: 'hidden', shadowColor: T.green, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 6 },
   withdrawBtnDisabled: { shadowOpacity: 0, elevation: 0 },
   withdrawGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16 },
-  withdrawBtnText: { fontWeight: '800', color: '#0a1a00', fontSize: 16 },
+  withdrawBtnText: { fontWeight: '800', color: '#FFFFFF', fontSize: 16 },
 
   /* Section Title */
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: T.white, marginLeft: 20, marginTop: 28, marginBottom: 14 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF', marginLeft: 20, marginTop: 28, marginBottom: 14 },
 
   /* ── STATS GRID: outer wrapper + rows of 3 ── */
   statsGrid: {
@@ -624,6 +632,7 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,                      // equal width in row
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderRadius: 20,
     padding: 14,

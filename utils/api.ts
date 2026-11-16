@@ -2,6 +2,7 @@ import AuthService from "./auth";
 import TokenStorage from "./token";
 
 import { BASE_URL } from '@/constants/config';
+import { deviceHeaders } from './device';
 
 class ApiService {
 
@@ -19,6 +20,7 @@ class ApiService {
 
       const headers = {
         "Content-Type": "application/json",
+        ...deviceHeaders,
         ...(options.headers || {}),
         ...(token
           ? {
@@ -56,6 +58,36 @@ class ApiService {
 
       response =
         await makeRequest(accessToken);
+    }
+
+    return response;
+  }
+
+  /**
+   * multipart/form-data request (file uploads). Content-Type is left to fetch so
+   * it can add the multipart boundary. Same 401 -> refresh -> retry logic.
+   */
+  async upload(endpoint: string, form: FormData, method: "PUT" | "POST" | "PATCH" = "PUT") {
+    const send = (token: string | null) =>
+      fetch(`${BASE_URL}${endpoint}`, {
+        method,
+        headers: {
+          Accept: "application/json",
+          ...deviceHeaders,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: form,
+      });
+
+    let response = await send(await AuthService.getValidAccessToken());
+
+    if (response.status === 401) {
+      const fresh = await AuthService.refreshAccessToken();
+      if (!fresh) {
+        await AuthService.logout();
+        throw new Error("SESSION_EXPIRED");
+      }
+      response = await send(fresh);
     }
 
     return response;

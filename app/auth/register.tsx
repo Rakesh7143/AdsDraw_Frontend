@@ -22,31 +22,35 @@ import {
 import { getDeviceFingerprint } from "../../utils/deviceFingerprint";
 
 import { BASE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
+import AppLogo from '@/components/ui/AppLogo';
+import PasswordField, { passwordRules } from '@/components/ui/PasswordField';
+import { Brand } from '@/constants/brand';
 
 // -----------------------------
 // 🎨 PREMIUM DARK THEME
 // -----------------------------
 const Theme = {
-  bgPrimary: "#09090B",
-  bgSecondary: "#111114",
-  bgCard: "#18181C",
-  glassCard: "rgba(255,255,255,0.04)",
-  accentGreen: "#9BE22D",
-  accentGreenGlow: "#B8FF3D",
-  purple: "#8B5CF6",
+  bgPrimary: "#172B4D",
+  bgSecondary: "#1E2F5C",
+  bgCard: "#FFFFFF",
+  glassCard: "#F7FAFC",
+  accentGreen: Brand.primary,
+  accentGreenGlow: "#5BE3A8",
+  purple: "#5E72E4",
   blue: "#3B82F6",
-  gold: "#F5C451",
-  danger: "#FF5C5C",
+  gold: "#F5A524",
+  danger: "#F5365C",
   success: "#22C55E",
-  textPrimary: "#FFFFFF",
-  textSecondary: "#B5B5B5",
-  textMuted: "#707070",
-  divider: "rgba(255,255,255,0.08)",
-  cardBorder: "rgba(255,255,255,0.06)",
-  inputBg: "#1A1A1F",
-  inputBorder: "rgba(255,255,255,0.1)",
-  inputFocusBorder: "#9BE22D",
-  errorBg: "rgba(255,92,92,0.1)",
+  textPrimary: "#172B4D",
+  textSecondary: "#525F7F",
+  textMuted: "#8898AA",
+  divider: "#E9ECEF",
+  cardBorder: "rgba(255,255,255,0.6)",
+  inputBg: "#F7FAFC",
+  inputBorder: "#E9ECEF",
+  inputFocusBorder: "#5E72E4",
+  errorBg: "rgba(245,54,92,0.08)",
 };
 
 
@@ -108,6 +112,16 @@ export default function RegisterScreen() {
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail.endsWith("@gmail.com")) {
       setFieldErrors({ email: "Please enter a valid @gmail.com email address." });
+      return;
+    }
+
+    const failedRule = passwordRules(password).find((r) => !r.ok);
+    if (failedRule) {
+      setFieldErrors({ password: `Password: ${failedRule.label.toLowerCase()}.` });
+      return;
+    }
+    if (password !== passwordConfirm) {
+      setFieldErrors({ passwordConfirm: "Passwords do not match." });
       return;
     }
 
@@ -241,6 +255,7 @@ export default function RegisterScreen() {
   };
 
   return (
+    <AppBackground variant="hero">
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -251,10 +266,7 @@ export default function RegisterScreen() {
       >
         {/* Header */}
         <View style={styles.headerSection}>
-          <View style={styles.logoBadge}>
-            <MaterialCommunityIcons name="target" size={20} color={Theme.accentGreen} />
-            <Text style={styles.logoText}>Rozona</Text>
-          </View>
+          <AppLogo size={84} wordmark="below" />
           <Text style={styles.tagline}>Pick. Predict. Win.</Text>
         </View>
 
@@ -378,38 +390,27 @@ export default function RegisterScreen() {
                 {fieldErrors.referralCode && <Text style={styles.fieldError}>{fieldErrors.referralCode}</Text>}
               </View>
 
-              <View style={styles.row}>
-                <View style={styles.fieldContainer}>
-                  <Text style={styles.label}>Password *</Text>
-                  <View style={styles.inputWrapper}>
-                    <Feather name="lock" size={18} color={Theme.textMuted} style={styles.inputIcon} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Enter password"
-                      placeholderTextColor={Theme.textMuted}
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry
-                    />
-                  </View>
-                  {fieldErrors.password && <Text style={styles.fieldError}>{fieldErrors.password}</Text>}
-                </View>
-                <View style={styles.fieldContainer}>
-                  <Text style={styles.label}>Confirm Password *</Text>
-                  <View style={styles.inputWrapper}>
-                    <Feather name="lock" size={18} color={Theme.textMuted} style={styles.inputIcon} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Confirm password"
-                      placeholderTextColor={Theme.textMuted}
-                      value={passwordConfirm}
-                      onChangeText={setPasswordConfirm}
-                      secureTextEntry
-                    />
-                  </View>
-                  {fieldErrors.passwordConfirm && <Text style={styles.fieldError}>{fieldErrors.passwordConfirm}</Text>}
-                </View>
-              </View>
+              <PasswordField
+                label="Password *"
+                mode="create"
+                placeholder="Create a password"
+                value={password}
+                onChangeText={setPassword}
+                compareTo={passwordConfirm || undefined}
+                error={fieldErrors.password}
+                textContentType="newPassword"
+                autoComplete="password-new"
+              />
+              <PasswordField
+                label="Confirm Password *"
+                mode="confirm"
+                placeholder="Re-enter password"
+                value={passwordConfirm}
+                onChangeText={setPasswordConfirm}
+                compareTo={password}
+                error={fieldErrors.passwordConfirm}
+                textContentType="newPassword"
+              />
 
               {/* Send OTP Button */}
               <TouchableOpacity
@@ -513,6 +514,7 @@ export default function RegisterScreen() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+    </AppBackground>
   );
 }
 
@@ -522,7 +524,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: Theme.bgPrimary,
+    backgroundColor: "transparent",
     justifyContent: "center",
     padding: 20,
     paddingTop: Platform.OS === "ios" ? 100 : 80,
@@ -534,12 +536,12 @@ const styles = StyleSheet.create({
   logoBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(155,226,45,0.1)",
+    backgroundColor: "rgba(45,206,137,0.1)",
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: 50,
     borderWidth: 1,
-    borderColor: "rgba(155,226,45,0.2)",
+    borderColor: "rgba(45,206,137,0.2)",
   },
   logoText: {
     fontSize: 16,
@@ -550,7 +552,7 @@ const styles = StyleSheet.create({
   tagline: {
     marginTop: 8,
     fontSize: 14,
-    color: Theme.textMuted,
+    color: 'rgba(255,255,255,0.85)',
     letterSpacing: 1,
   },
   card: {
@@ -562,6 +564,11 @@ const styles = StyleSheet.create({
     padding: 28,
     borderWidth: 1,
     borderColor: Theme.cardBorder,
+    shadowColor: "#32325D",
+    shadowOffset: { width: 0, height: 15 },
+    shadowOpacity: 0.22,
+    shadowRadius: 30,
+    elevation: 14,
   },
   title: {
     fontSize: 28,
@@ -673,7 +680,7 @@ const styles = StyleSheet.create({
   },
   otpBoxFilled: {
     borderColor: Theme.accentGreen,
-    backgroundColor: "rgba(155,226,45,0.08)",
+    backgroundColor: "rgba(45,206,137,0.08)",
   },
   otpBoxError: {
     borderColor: Theme.danger,

@@ -20,29 +20,34 @@ import {
 } from "react-native";
 
 import { BASE_URL } from '@/constants/config';
+import { deviceHeaders } from '@/utils/device';
+import AppBackground from '@/components/ui/AppBackground';
+import AppLogo from '@/components/ui/AppLogo';
+import PasswordField from '@/components/ui/PasswordField';
+import { Brand } from '@/constants/brand';
 
 // 🎨 PREMIUM DARK THEME (same as other screens)
 const Theme = {
-  bgPrimary: "#09090B",
-  bgSecondary: "#111114",
-  bgCard: "#18181C",
-  glassCard: "rgba(255,255,255,0.04)",
-  accentGreen: "#9BE22D",
-  accentGreenGlow: "#B8FF3D",
-  purple: "#8B5CF6",
+  bgPrimary: "#172B4D",
+  bgSecondary: "#1E2F5C",
+  bgCard: "#FFFFFF",
+  glassCard: "#F7FAFC",
+  accentGreen: Brand.primary,
+  accentGreenGlow: "#5BE3A8",
+  purple: "#5E72E4",
   blue: "#3B82F6",
-  gold: "#F5C451",
-  danger: "#FF5C5C",
+  gold: "#F5A524",
+  danger: "#F5365C",
   success: "#22C55E",
-  textPrimary: "#FFFFFF",
-  textSecondary: "#B5B5B5",
-  textMuted: "#707070",
-  divider: "rgba(255,255,255,0.08)",
-  cardBorder: "rgba(255,255,255,0.06)",
-  inputBg: "#1A1A1F",
-  inputBorder: "rgba(255,255,255,0.1)",
-  inputFocusBorder: "#9BE22D",
-  errorBg: "rgba(255,92,92,0.1)",
+  textPrimary: "#172B4D",
+  textSecondary: "#525F7F",
+  textMuted: "#8898AA",
+  divider: "#E9ECEF",
+  cardBorder: "rgba(255,255,255,0.6)",
+  inputBg: "#F7FAFC",
+  inputBorder: "#E9ECEF",
+  inputFocusBorder: "#5E72E4",
+  errorBg: "rgba(245,54,92,0.08)",
 };
 
 export default function LoginScreen() {
@@ -92,6 +97,7 @@ export default function LoginScreen() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...deviceHeaders,
         },
         body: JSON.stringify(payload),
       });
@@ -136,6 +142,7 @@ export default function LoginScreen() {
   };
 
   return (
+    <AppBackground variant="hero">
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -146,14 +153,7 @@ export default function LoginScreen() {
       >
         {/* Header Section */}
         <View style={styles.headerSection}>
-          <View style={styles.logoBadge}>
-            <MaterialCommunityIcons
-              name="target"
-              size={20}
-              color={Theme.accentGreen}
-            />
-            <Text style={styles.logoText}>Rozona</Text>
-          </View>
+          <AppLogo size={84} wordmark="below" />
           <Text style={styles.tagline}>Pick. Predict. Win.</Text>
         </View>
 
@@ -199,28 +199,16 @@ export default function LoginScreen() {
           </View>
 
           {/* Password */}
-          <View style={styles.fieldContainer}>
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.inputWrapper}>
-              <Feather
-                name="lock"
-                size={18}
-                color={Theme.textMuted}
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your password"
-                placeholderTextColor={Theme.textMuted}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-              />
-            </View>
-            {fieldErrors.password && (
-              <Text style={styles.fieldError}>{fieldErrors.password}</Text>
-            )}
-          </View>
+          <PasswordField
+            label="Password"
+            mode="login"
+            placeholder="Enter your password"
+            value={password}
+            onChangeText={setPassword}
+            error={fieldErrors.password}
+            textContentType="password"
+            autoComplete="password"
+          />
 
           {/* Remember Me + Forgot Password */}
           <View style={styles.rememberRow}>
@@ -296,13 +284,14 @@ export default function LoginScreen() {
         <Text style={styles.versionText}>Version 1.0.3</Text>
       </ScrollView>
     </KeyboardAvoidingView>
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: Theme.bgPrimary,
+    backgroundColor: "transparent",
     justifyContent: "center",
     padding: 20,
     paddingTop: Platform.OS === "ios" ? 100 : 80,
@@ -314,12 +303,12 @@ const styles = StyleSheet.create({
   logoBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(155,226,45,0.1)",
+    backgroundColor: "rgba(45,206,137,0.1)",
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: 50,
     borderWidth: 1,
-    borderColor: "rgba(155,226,45,0.2)",
+    borderColor: "rgba(45,206,137,0.2)",
   },
   logoText: {
     fontSize: 16,
@@ -330,7 +319,7 @@ const styles = StyleSheet.create({
   tagline: {
     marginTop: 8,
     fontSize: 14,
-    color: Theme.textMuted,
+    color: 'rgba(255,255,255,0.85)',
     letterSpacing: 1,
   },
   card: {
@@ -342,6 +331,11 @@ const styles = StyleSheet.create({
     padding: 28,
     borderWidth: 1,
     borderColor: Theme.cardBorder,
+    shadowColor: "#32325D",
+    shadowOffset: { width: 0, height: 15 },
+    shadowOpacity: 0.22,
+    shadowRadius: 30,
+    elevation: 14,
   },
   title: {
     fontSize: 28,
@@ -496,7 +490,7 @@ const styles = StyleSheet.create({
   },
   versionText: {
     textAlign: "center",
-    color: Theme.textMuted,
+    color: 'rgba(255,255,255,0.6)',
     fontSize: 12,
     marginTop: 24,
   },

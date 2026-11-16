@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AdDrawApp",
+    "name": "Roz Pick",
     "slug": "AdDrawApp",
     "version": "1.0.6",
     "orientation": "portrait",
@@ -13,14 +13,20 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#04130F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.rakesh.rozona"
+      "package": "com.rakesh.rozona",
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -38,12 +44,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/android-icon-foreground.png",
-          "imageWidth": 200,
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#5E72E4",
           "dark": {
-            "backgroundColor": "#000000"
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#5E72E4"
           }
         }
       ],
@@ -61,7 +68,15 @@
       ],
       "expo-secure-store",
       "expo-web-browser",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Roz Pick to access your photos to set your profile picture.",
+          "cameraPermission": "Allow Roz Pick to use your camera to take a profile picture.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -73,6 +88,7 @@
         "projectId": "cd4db877-e3fa-464e-bb2b-4a7039d3237b"
       }
     },
-    "owner": "rakesh_7"
+    "owner": "rakesh_7",
+    "backgroundColor": "#5E72E4"
   }
 }

@@ -2,6 +2,7 @@ import TokenStorage from "./token";
 import { getDeviceFingerprint } from "./deviceFingerprint";
 
 import { BASE_URL } from '@/constants/config';
+import { deviceHeaders } from './device';
 
 type GoogleLoginOptions = {
   /** Applied only when this Google sign-in creates a new account. */
@@ -19,7 +20,7 @@ export async function loginWithGoogle(idToken: string, options: GoogleLoginOptio
 
     const response = await fetch(`${BASE_URL}/api/auth/google/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...deviceHeaders },
       body: JSON.stringify({
         id_token: idToken,
         device_fingerprint: deviceFingerprint,

@@ -1,4 +1,5 @@
 import TokenStorage from "./token";
+import { clearConsoleMode } from "./consoleMode";
 
 import { BASE_URL } from '@/constants/config';
 
@@ -133,6 +134,7 @@ class AuthService {
   // Clears all stored authentication tokens
   async logout(): Promise<void> {
     await TokenStorage.clearTokens();
+    await clearConsoleMode();
   }
 }
 

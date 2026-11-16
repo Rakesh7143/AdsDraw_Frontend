@@ -1,172 +1,233 @@
-// components/SpinWheelModal.tsx
-import React, { useEffect, useRef, useState } from 'react';
+// components/SpinWheelModal.tsx — premium daily spin (casino-style wheel, Roz Pick branding)
+import { Feather } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
-  Dimensions,
   Easing,
+  Image,
   Modal,
+  Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, {
+  Circle,
   Defs,
   G,
   Path,
+  RadialGradient,
   Stop,
   LinearGradient as SvgLinearGradient,
   Text as SvgText,
+  TSpan,
 } from 'react-native-svg';
-import Colors from '../constants/colors';
+
+import { Brand } from '@/constants/brand';
 import ApiService from '../utils/api';
-import AuthService from '../utils/auth';
 
-import { BASE_URL } from '@/constants/config';
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const WHEEL_SIZE = 270;
-const RADIUS = WHEEL_SIZE / 2;
+const LOGO = require('@/assets/images/logo.png');
+
 const SEGMENT_COUNT = 6;
+const SEG_ANGLE = 360 / SEGMENT_COUNT;
+const BULBS = 18;
 
-const SEGMENTS = [
-  { label: '😞 Better\nLuck', reward: 'none', gradient: ['#E2E8F0', '#CBD5E1'] },
-  { label: '🎟️ 1 Extra\nPick', reward: 'one_chance', gradient: ['#FEF3C7', '#FDE68A'] },
-  { label: '😞 Better\nLuck', reward: 'none', gradient: ['#E2E8F0', '#CBD5E1'] },
-  { label: '🎟️ 2 Extra\nPicks', reward: 'two_chances', gradient: ['#FDE68A', '#FBBF24'] },
-  { label: '🎟️ 1 Extra\nPick', reward: 'one_chance', gradient: ['#FEF3C7', '#FDE68A'] },
-  { label: '💰 50\nRupees', reward: 'fifty_rupees', gradient: ['#FDE68A', '#F59E0B'] },
+type Reward = 'none' | 'one_chance' | 'two_chances' | 'fifty_rupees';
+
+// Order matters: the backend reward is mapped to one of these slices.
+const SEGMENTS: { icon: string; lines: [string, string]; reward: Reward; fill: [string, string]; text: string }[] = [
+  { icon: '😅', lines: ['Better', 'Luck'], reward: 'none', fill: ['#3B4A88', '#1E2A55'], text: '#E3E8FF' },
+  { icon: '🎟️', lines: ['1 Extra', 'Pick'], reward: 'one_chance', fill: ['#5BE3A8', '#24B47E'], text: '#FFFFFF' },
+  { icon: '😅', lines: ['Better', 'Luck'], reward: 'none', fill: ['#4A5AA0', '#26346B'], text: '#E3E8FF' },
+  { icon: '🎟️', lines: ['2 Extra', 'Picks'], reward: 'two_chances', fill: ['#B79CFF', '#7C3AED'], text: '#FFFFFF' },
+  { icon: '🎟️', lines: ['1 Extra', 'Pick'], reward: 'one_chance', fill: ['#5BE3A8', '#24B47E'], text: '#FFFFFF' },
+  { icon: '💰', lines: ['₹50', 'Cash'], reward: 'fifty_rupees', fill: ['#FFE08A', '#F5A524'], text: '#3B2600' },
 ];
 
-const getArcPath = (startAngle: number, endAngle: number): string => {
-  const startRad = (startAngle * Math.PI) / 180;
-  const endRad = (endAngle * Math.PI) / 180;
-  const x1 = RADIUS + RADIUS * Math.cos(startRad);
-  const y1 = RADIUS + RADIUS * Math.sin(startRad);
-  const x2 = RADIUS + RADIUS * Math.cos(endRad);
-  const y2 = RADIUS + RADIUS * Math.sin(endRad);
-  return `M ${RADIUS},${RADIUS} L ${x1},${y1} A ${RADIUS},${RADIUS} 0 0 1 ${x2},${y2} Z`;
+const RESULT_STYLE: Record<Reward, { emoji: string; title: string; colors: [string, string] }> = {
+  none: { emoji: '😅', title: 'So close!', colors: ['#4A5AA0', '#26346B'] },
+  one_chance: { emoji: '🎟️', title: '+1 Extra Pick!', colors: ['#5BE3A8', '#24B47E'] },
+  two_chances: { emoji: '🎉', title: '+2 Extra Picks!', colors: ['#B79CFF', '#7C3AED'] },
+  fifty_rupees: { emoji: '💰', title: '₹50 Won!', colors: ['#FFE08A', '#F5A524'] },
 };
 
-const Confetti = ({ active }: { active: boolean }) => {
-  const [confettiPieces, setConfettiPieces] = useState<Animated.Value[]>([]);
+function arcPath(r: number, cx: number, cy: number, start: number, end: number) {
+  const s = (start * Math.PI) / 180;
+  const e = (end * Math.PI) / 180;
+  const x1 = cx + r * Math.cos(s);
+  const y1 = cy + r * Math.sin(s);
+  const x2 = cx + r * Math.cos(e);
+  const y2 = cy + r * Math.sin(e);
+  return `M ${cx},${cy} L ${x1},${y1} A ${r},${r} 0 0 1 ${x2},${y2} Z`;
+}
+
+// ─── Confetti (positions fixed per burst, brand colours, full-screen fall) ───
+function Confetti({ active, width, height }: { active: boolean; width: number; height: number }) {
+  const pieces = useMemo(
+    () =>
+      active
+        ? Array.from({ length: 60 }).map(() => ({
+            anim: new Animated.Value(0),
+            x: Math.random() * width,
+            drift: (Math.random() - 0.5) * 120,
+            size: 6 + Math.random() * 9,
+            color: ['#2DCE89', '#FFD86B', '#A78BFA', '#FF7EB3', '#4FACFE', '#FFFFFF'][Math.floor(Math.random() * 6)],
+            round: Math.random() > 0.5,
+            delay: Math.random() * 500,
+            duration: 1800 + Math.random() * 1400,
+          }))
+        : [],
+    [active, width]
+  );
+
   useEffect(() => {
-    if (active) {
-      const pieces = Array.from({ length: 50 }).map(() => new Animated.Value(0));
-      setConfettiPieces(pieces);
-      pieces.forEach((anim) => {
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(anim, {
-              toValue: 1,
-              duration: 800 + Math.random() * 1200,
-              useNativeDriver: true,
-            }),
-            Animated.timing(anim, {
-              toValue: 0,
-              duration: 0,
-              useNativeDriver: true,
-            }),
-          ]),
-          { iterations: 2 }
-        ).start();
-      });
-    } else {
-      setConfettiPieces([]);
-    }
-  }, [active]);
+    pieces.forEach((p) =>
+      Animated.timing(p.anim, {
+        toValue: 1,
+        duration: p.duration,
+        delay: p.delay,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }).start()
+    );
+  }, [pieces]);
 
-  if (!active || confettiPieces.length === 0) return null;
-
+  if (!active) return null;
   return (
-    <View style={styles.confettiContainer} pointerEvents="none">
-      {confettiPieces.map((anim, idx) => {
-        const randomX = Math.random() * SCREEN_WIDTH;
-        const randomColor = ['#6C63FF', '#FBBF24', '#22C55E', '#EF4444', '#8B5CF6'][
-          Math.floor(Math.random() * 5)
-        ];
-        const size = 6 + Math.random() * 12;
-        const isCircle = Math.random() > 0.5;
-        return (
-          <Animated.View
-            key={idx}
-            style={[
-              styles.confetti,
-              {
-                left: randomX,
-                backgroundColor: isCircle ? randomColor : 'transparent',
-                width: size,
-                height: size,
-                borderRadius: isCircle ? size / 2 : 0,
-                borderWidth: isCircle ? 0 : 1,
-                borderColor: isCircle ? 'transparent' : randomColor,
-                transform: [
-                  {
-                    translateY: anim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-50, SCREEN_WIDTH + 50],
-                    }),
-                  },
-                  {
-                    rotate: anim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: ['0deg', '360deg'],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          />
-        );
-      })}
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {pieces.map((p, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            position: 'absolute',
+            top: -20,
+            left: p.x,
+            width: p.size,
+            height: p.round ? p.size : p.size * 0.45,
+            borderRadius: p.round ? p.size / 2 : 2,
+            backgroundColor: p.color,
+            opacity: p.anim.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateY: p.anim.interpolate({ inputRange: [0, 1], outputRange: [0, height + 40] }) },
+              { translateX: p.anim.interpolate({ inputRange: [0, 1], outputRange: [0, p.drift] }) },
+              { rotate: p.anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${540 + i * 7}deg`] }) },
+            ],
+          }}
+        />
+      ))}
     </View>
   );
-};
+}
+
+// ─── Blinking rim bulbs (two alternating groups) ───
+function Bulbs({ size, ring, fast }: { size: number; ring: number; fast: boolean }) {
+  const blink = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const d = fast ? 160 : 650;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blink, { toValue: 1, duration: d, useNativeDriver: true }),
+        Animated.timing(blink, { toValue: 0, duration: d, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [fast, blink]);
+
+  const r = size / 2 - ring / 2;
+  const items = Array.from({ length: BULBS }).map((_, i) => {
+    const a = ((i * 360) / BULBS - 90) * (Math.PI / 180);
+    return { x: size / 2 + r * Math.cos(a), y: size / 2 + r * Math.sin(a), even: i % 2 === 0 };
+  });
+  const on = blink;
+  const off = blink.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const bulb = 9;
+
+  return (
+    <View style={[StyleSheet.absoluteFill, { width: size, height: size }]} pointerEvents="none">
+      {items.map((b, i) => (
+        <Animated.View
+          key={i}
+          style={[
+            styles.bulb,
+            {
+              left: b.x - bulb / 2,
+              top: b.y - bulb / 2,
+              width: bulb,
+              height: bulb,
+              borderRadius: bulb / 2,
+              opacity: (b.even ? on : off).interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
 
 export default function SpinWheelModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const WHEEL = Math.min(width * 0.78, 320);
+  const RING = Math.round(WHEEL * 0.075); // gold rim thickness
+  const FACE = WHEEL - RING * 2; // coloured face diameter
+  const R = FACE / 2;
+
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [reward, setReward] = useState<Reward | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
+
   const rotation = useRef(new Animated.Value(0)).current;
-  const [cumulativeAngle, setCumulativeAngle] = useState(0);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  const modalScale = useRef(new Animated.Value(0.8)).current;
+  const modalScale = useRef(new Animated.Value(0.85)).current;
+  const glow = useRef(new Animated.Value(0)).current;
+  const tick = useRef(new Animated.Value(0)).current;
+  const resultPop = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (visible) {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.2, duration: 600, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-        ])
-      ).start();
-      Animated.spring(modalScale, { toValue: 1, friction: 8, tension: 40, useNativeDriver: true }).start();
-    } else {
-      modalScale.setValue(0.8);
+    if (!visible) {
+      modalScale.setValue(0.85);
+      return;
     }
-  }, [visible]);
+    Animated.spring(modalScale, { toValue: 1, friction: 7, tension: 50, useNativeDriver: true }).start();
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glow, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(glow, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [visible, modalScale, glow]);
 
-  const getAuthHeaders = async () => {
-    const token = await AuthService.getValidAccessToken();
-
-    if (!token) {
-      await AuthService.logout();
-      setErrorMessage('Session expired. Please login again.');
-      return null;
+  // pointer "ticks" against the pegs while the wheel turns
+  useEffect(() => {
+    if (!spinning) {
+      tick.stopAnimation();
+      Animated.spring(tick, { toValue: 0, useNativeDriver: true }).start();
+      return;
     }
-
-    return {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    };
-  };
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(tick, { toValue: 1, duration: 70, useNativeDriver: true }),
+        Animated.timing(tick, { toValue: 0, duration: 90, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [spinning, tick]);
 
   const spin = async () => {
     setSpinning(true);
     setResult(null);
+    setReward(null);
     setErrorMessage(null);
     setShowConfetti(false);
+    resultPop.setValue(0);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 
     try {
       const res = await ApiService.post(`/api/spin/`, {});
@@ -177,308 +238,339 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
         return;
       }
 
-      const reward = data.reward;
-      console.log("BACKEND RESPONSE:", data);
-      console.log("REWARD:", data.reward);
-      console.log("MESSAGE:", data.message);
-      const indicesForReward = (type: string) =>
-        SEGMENTS.reduce<number[]>((acc, seg, idx) => {
-          if (seg.reward === type) acc.push(idx);
-          return acc;
-        }, []);
-      let targetIndex;
+      const won: Reward = data.reward;
+      const matching = SEGMENTS.map((s, i) => (s.reward === won ? i : -1)).filter((i) => i >= 0);
+      const targetIndex = matching[Math.floor(Math.random() * matching.length)] ?? 0;
 
-      const matchingIndices = indicesForReward(reward);
-
-      targetIndex =
-        matchingIndices[
-        Math.floor(Math.random() * matchingIndices.length)
-        ] ?? 0;
-
-      console.log("Reward:", reward);
-      console.log("Target Index:", targetIndex);
-      console.log("Segment Reward:", SEGMENTS[targetIndex]?.reward);
-
-      const segmentAngle = 360 / SEGMENT_COUNT;
-      const segmentMid = (targetIndex + 0.5) * segmentAngle;       // centre of target segment
-      // Pointer is at 12 o'clock = 90° (clockwise from 3 o'clock)
-      const targetDeg = 270 - segmentMid;
-      const fullSpins = 15 + Math.floor(Math.random() * 6);        // 15‑20 full rotations
+      // Slice i spans [i*60°, (i+1)*60°] measured clockwise from 3 o'clock.
+      // The pointer sits at 12 o'clock (270°), so rotate by 270° − slice centre.
+      const segmentMid = (targetIndex + 0.5) * SEG_ANGLE;
+      const jitter = (Math.random() - 0.5) * SEG_ANGLE * 0.5; // land inside the slice, not dead centre
+      const targetDeg = 270 - segmentMid + jitter;
+      const fullSpins = 8 + Math.floor(Math.random() * 4);
       const finalAngle = fullSpins * 360 + targetDeg;
 
       rotation.setValue(0);
-      setCumulativeAngle(0);
-
       Animated.timing(rotation, {
         toValue: finalAngle,
-        duration: 5000,
-        easing: Easing.out(Easing.cubic),
+        duration: 5200,
+        easing: Easing.bezier(0.12, 0.8, 0.12, 1), // fast start, long suspenseful slow-down
         useNativeDriver: true,
       }).start(() => {
         setResult(data.message);
+        setReward(won);
         setSpinning(false);
-        if (reward !== 'none') setShowConfetti(true);
+        Animated.spring(resultPop, { toValue: 1, friction: 6, tension: 60, useNativeDriver: true }).start();
+        if (won !== 'none') {
+          setShowConfetti(true);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        } else {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        }
       });
     } catch (err: any) {
-      if (err?.message === 'SESSION_EXPIRED') {
-        setErrorMessage('Session expired. Please login again.');
-        setSpinning(false);
-        return;
-      }
-      setErrorMessage('Network error – please try again.');
+      setErrorMessage(err?.message === 'SESSION_EXPIRED' ? 'Session expired. Please login again.' : 'Network error – please try again.');
       setSpinning(false);
     }
   };
 
   const handleClose = () => {
+    if (spinning) return;
     setResult(null);
+    setReward(null);
     setErrorMessage(null);
-    setSpinning(false);
     setShowConfetti(false);
     onClose();
   };
 
-  const rotateInterpolate = rotation.interpolate({
-    inputRange: [0, 7200],
-    outputRange: ['0deg', '7200deg'],
-  });
+  const rotate = rotation.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] });
+  const pointerRotate = tick.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-14deg'] });
+  const haloScale = glow.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] });
+  const haloOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.95] });
+  const resultStyle = reward ? RESULT_STYLE[reward] : null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose} statusBarTranslucent>
       <View style={styles.overlay}>
-        <Confetti active={showConfetti} />
-        <Animated.View style={[styles.container, { transform: [{ scale: modalScale }] }]}>
-          <Text style={styles.title}>🎡 Daily Spin</Text>
-          <Text style={styles.subtitle}>Spin once per day for extra picks!</Text>
+        <Animated.View style={[styles.card, { transform: [{ scale: modalScale }] }]}>
+          <LinearGradient colors={['#3A4FB8', '#25357A', '#172B4D']} style={StyleSheet.absoluteFill} />
+          <LinearGradient
+            colors={['rgba(255,216,107,0.18)', 'rgba(255,216,107,0)']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.4 }}
+            style={StyleSheet.absoluteFill}
+          />
 
-          <View style={styles.wheelContainer}>
-            {/* Perfectly centred pointer */}
-            <View style={styles.pointer}>
-              <Text style={styles.pointerText}>▼</Text>
-            </View>
+          {!spinning && (
+            <Pressable onPress={handleClose} style={styles.closeX} hitSlop={10} accessibilityLabel="Close">
+              <Feather name="x" size={18} color={Brand.textSecondary} />
+            </Pressable>
+          )}
 
-            <Animated.View style={[styles.wheelShadow, { transform: [{ rotate: rotateInterpolate }] }]}>
-              <Svg width={WHEEL_SIZE} height={WHEEL_SIZE}>
+          {/* Header */}
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>DAILY BONUS</Text>
+          </View>
+          <Text style={styles.title}>
+            Spin & <Text style={{ color: '#FFD86B' }}>Win</Text>
+          </Text>
+          <Text style={styles.subtitle}>One free spin every day · win extra picks</Text>
+
+          {/* Wheel */}
+          <View style={{ width: WHEEL, height: WHEEL + 18, alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>
+            {/* breathing halo */}
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.halo, { width: WHEEL * 1.35, height: WHEEL * 1.35, bottom: -WHEEL * 0.175, opacity: haloOpacity, transform: [{ scale: haloScale }] }]}
+            >
+              <Svg width={WHEEL * 1.35} height={WHEEL * 1.35}>
                 <Defs>
-                  {SEGMENTS.map((seg, index) => (
-                    <SvgLinearGradient id={`grad${index}`} key={index} x1="0%" y1="0%" x2="100%" y2="100%">
-                      <Stop offset="0%" stopColor={seg.gradient[0]} />
-                      <Stop offset="100%" stopColor={seg.gradient[1]} />
-                    </SvgLinearGradient>
-                  ))}
+                  <RadialGradient id="halo" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0.45" stopColor="#FFD86B" stopOpacity={0.35} />
+                    <Stop offset="0.7" stopColor="#2DCE89" stopOpacity={0.12} />
+                    <Stop offset="1" stopColor="#2DCE89" stopOpacity={0} />
+                  </RadialGradient>
                 </Defs>
-                <G rotation={0} origin={`${RADIUS}, ${RADIUS}`}>
-                  {SEGMENTS.map((seg, index) => {
-                    const startAngle = index * (360 / SEGMENT_COUNT);
-                    const endAngle = startAngle + 360 / SEGMENT_COUNT;
-                    const path = getArcPath(startAngle, endAngle);
-                    const midAngle = (startAngle + endAngle) / 2;
-                    const midRad = (midAngle * Math.PI) / 180;
-                    const textX = RADIUS + RADIUS * 0.65 * Math.cos(midRad);
-                    const textY = RADIUS + RADIUS * 0.65 * Math.sin(midRad);
-                    const textRotation = midAngle > 90 && midAngle < 270 ? midAngle + 180 : midAngle;
+                <Circle cx={(WHEEL * 1.35) / 2} cy={(WHEEL * 1.35) / 2} r={(WHEEL * 1.35) / 2} fill="url(#halo)" />
+              </Svg>
+            </Animated.View>
 
+            <View style={{ width: WHEEL, height: WHEEL }}>
+              {/* gold rim */}
+              <Svg width={WHEEL} height={WHEEL} style={StyleSheet.absoluteFill}>
+                <Defs>
+                  <SvgLinearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0" stopColor="#FFF1B8" />
+                    <Stop offset="0.35" stopColor="#F5C451" />
+                    <Stop offset="0.7" stopColor="#B7791F" />
+                    <Stop offset="1" stopColor="#FFE08A" />
+                  </SvgLinearGradient>
+                </Defs>
+                <Circle cx={WHEEL / 2} cy={WHEEL / 2} r={WHEEL / 2 - 1} fill="url(#rim)" />
+                <Circle cx={WHEEL / 2} cy={WHEEL / 2} r={R + 2} fill="#3B2600" opacity={0.6} />
+              </Svg>
+
+              <Bulbs size={WHEEL} ring={RING} fast={spinning} />
+
+              {/* rotating face */}
+              <Animated.View style={{ position: 'absolute', left: RING, top: RING, width: FACE, height: FACE, transform: [{ rotate }] }}>
+                <Svg width={FACE} height={FACE}>
+                  <Defs>
+                    {SEGMENTS.map((seg, i) => (
+                      <RadialGradient key={i} id={`seg${i}`} cx="50%" cy="50%" r="50%">
+                        <Stop offset="0.2" stopColor={seg.fill[1]} />
+                        <Stop offset="1" stopColor={seg.fill[0]} />
+                      </RadialGradient>
+                    ))}
+                    <RadialGradient id="gloss" cx="50%" cy="30%" r="70%">
+                      <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.18} />
+                      <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+                    </RadialGradient>
+                  </Defs>
+                  {SEGMENTS.map((seg, i) => {
+                    const start = i * SEG_ANGLE;
+                    const mid = start + SEG_ANGLE / 2;
+                    const rad = (mid * Math.PI) / 180;
+                    const tx = R + R * 0.64 * Math.cos(rad);
+                    const ty = R + R * 0.64 * Math.sin(rad);
+                    const ix = R + R * 0.86 * Math.cos(rad);
+                    const iy = R + R * 0.86 * Math.sin(rad);
+                    // text reads outward from the hub
+                    const textRot = mid + 90;
                     return (
-                      <G key={index}>
-                        <Path d={path} fill={`url(#grad${index})`} stroke="#FFFFFF" strokeWidth={2} />
+                      <G key={i}>
+                        <Path d={arcPath(R, R, R, start, start + SEG_ANGLE)} fill={`url(#seg${i})`} stroke="#F5C451" strokeWidth={1.5} />
+                        <SvgText x={ix} y={iy} fontSize={FACE * 0.075} textAnchor="middle" alignmentBaseline="central" rotation={textRot} origin={`${ix}, ${iy}`}>
+                          {seg.icon}
+                        </SvgText>
                         <SvgText
-                          x={textX}
-                          y={textY}
-                          fill="#1E293B"
-                          fontSize="12"
-                          fontWeight="bold"
+                          x={tx}
+                          y={ty}
+                          fill={seg.text}
+                          fontSize={FACE * 0.052}
+                          fontWeight="800"
                           textAnchor="middle"
-                          alignmentBaseline="central"
-                          rotation={textRotation}
-                          origin={`${textX}, ${textY}`}
+                          rotation={textRot}
+                          origin={`${tx}, ${ty}`}
                         >
-                          {seg.label}
+                          <TSpan x={tx} dy={-FACE * 0.012}>{seg.lines[0]}</TSpan>
+                          <TSpan x={tx} dy={FACE * 0.06}>{seg.lines[1]}</TSpan>
                         </SvgText>
                       </G>
                     );
                   })}
-                </G>
+                  {/* pegs between slices */}
+                  {SEGMENTS.map((_, i) => {
+                    const a = (i * SEG_ANGLE * Math.PI) / 180;
+                    return <Circle key={`peg${i}`} cx={R + (R - 5) * Math.cos(a)} cy={R + (R - 5) * Math.sin(a)} r={3.2} fill="#FFF1B8" stroke="#B7791F" strokeWidth={1} />;
+                  })}
+                  <Circle cx={R} cy={R} r={R} fill="url(#gloss)" />
+                </Svg>
+              </Animated.View>
+
+              {/* hub with logo (static) */}
+              <View style={[styles.hub, { width: FACE * 0.27, height: FACE * 0.27, borderRadius: FACE * 0.135, left: WHEEL / 2 - FACE * 0.135, top: WHEEL / 2 - FACE * 0.135 }]}>
+                <LinearGradient colors={['#FFF1B8', '#F5C451', '#B7791F']} style={[StyleSheet.absoluteFill, { borderRadius: FACE * 0.135 }]} />
+                <Image source={LOGO} style={{ width: FACE * 0.2, height: FACE * 0.2, borderRadius: FACE * 0.05 }} />
+              </View>
+            </View>
+
+            {/* pointer */}
+            <Animated.View style={[styles.pointer, { top: 0, transform: [{ rotate: pointerRotate }] }]}>
+              <Svg width={38} height={46} viewBox="0 0 38 46">
+                <Defs>
+                  <SvgLinearGradient id="ptr" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0" stopColor="#FFF1B8" />
+                    <Stop offset="0.5" stopColor="#F5C451" />
+                    <Stop offset="1" stopColor="#B7791F" />
+                  </SvgLinearGradient>
+                </Defs>
+                <Path d="M19 45 L4 16 A16 16 0 1 1 34 16 Z" fill="url(#ptr)" stroke="#7A4E0B" strokeWidth={1.5} />
+                <Circle cx={19} cy={15} r={6} fill="#FF5E62" stroke="#FFF1B8" strokeWidth={2} />
               </Svg>
             </Animated.View>
           </View>
 
-          {spinning && (
-            <View style={styles.spinButtonContainer}>
-              <ActivityIndicator size="large" color={Colors.primary} />
-              <Text style={styles.spinningText}>Spinning…</Text>
+          {/* Prize legend */}
+          {!result && !errorMessage && (
+            <View style={styles.legend}>
+              <LegendChip color="#2DCE89" label="+1 Extra Pick" />
+              <LegendChip color="#A78BFA" label="+2 Extra Picks" />
             </View>
           )}
 
-          {!spinning && !result && !errorMessage && (
-            <TouchableOpacity style={styles.spinButton} onPress={spin} activeOpacity={0.8}>
-              <View style={styles.spinButtonGradient}>
-                <Text style={styles.spinButtonText}>🎡 SPIN</Text>
+          {/* Actions / result */}
+          <View style={styles.footer}>
+            {!result && !errorMessage && (
+              <Pressable
+                onPress={spin}
+                disabled={spinning}
+                style={({ pressed }) => [styles.spinShadow, { opacity: spinning ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+              >
+                <LinearGradient colors={['#FFE08A', '#F5A524', '#D97706']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.spinBtn}>
+                  <Text style={styles.spinText}>{spinning ? 'Good luck…' : 'SPIN NOW'}</Text>
+                </LinearGradient>
+              </Pressable>
+            )}
+
+            {result && resultStyle && (
+              <Animated.View style={{ width: '100%', transform: [{ scale: resultPop }], opacity: resultPop }}>
+                <LinearGradient colors={resultStyle.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.resultCard}>
+                  <Text style={styles.resultEmoji}>{resultStyle.emoji}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.resultTitle, reward === 'none' && { color: '#fff' }]}>{resultStyle.title}</Text>
+                    <Text style={[styles.resultMsg, reward === 'none' && { color: 'rgba(255,255,255,0.8)' }]}>{result}</Text>
+                  </View>
+                </LinearGradient>
+                <Pressable onPress={handleClose} style={styles.doneBtn}>
+                  <Text style={styles.doneText}>{reward === 'none' ? 'Try again tomorrow' : 'Awesome!'}</Text>
+                </Pressable>
+              </Animated.View>
+            )}
+
+            {errorMessage && (
+              <View style={{ width: '100%' }}>
+                <View style={styles.errorCard}>
+                  <Text style={styles.resultEmoji}>⏳</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.errorTitle}>Come back later</Text>
+                    <Text style={styles.errorText}>{errorMessage}</Text>
+                  </View>
+                </View>
+                <Pressable onPress={handleClose} style={styles.doneBtn}>
+                  <Text style={styles.doneText}>Close</Text>
+                </Pressable>
               </View>
-            </TouchableOpacity>
-          )}
-
-          {result && !spinning && (
-            <View style={styles.resultContainer}>
-              <Text style={styles.resultText}>{result}</Text>
-              <TouchableOpacity style={styles.closeButton} onPress={handleClose}>
-                <Text style={styles.closeButtonText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {errorMessage && !spinning && (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorTitle}>⏳ Oops!</Text>
-              <Text style={styles.errorText}>{errorMessage}</Text>
-              <TouchableOpacity style={styles.closeButton} onPress={handleClose}>
-                <Text style={styles.closeButtonText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            )}
+          </View>
         </Animated.View>
+
+        <Confetti active={showConfetti} width={width} height={height} />
       </View>
     </Modal>
   );
 }
 
+function LegendChip({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.chip}>
+      <View style={[styles.chipDot, { backgroundColor: color }]} />
+      <Text style={styles.chipText}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 24,
-    alignItems: 'center',
-    width: SCREEN_WIDTH * 0.9,
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', alignItems: 'center', padding: 16 },
+  card: {
+    width: '100%',
     maxWidth: 420,
-    elevation: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#1E293B',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    marginBottom: 24,
-    textAlign: 'center',
-  },
-  wheelContainer: {
-    width: WHEEL_SIZE,
-    height: WHEEL_SIZE,
+    borderRadius: 32,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 20,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 28,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(245,196,81,0.35)',
   },
-  pointer: {
+  closeX: {
+    position: 'absolute', top: 14, right: 14, zIndex: 5, width: 34, height: 34, borderRadius: 17,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  badge: {
+    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12,
+    backgroundColor: 'rgba(245,196,81,0.14)', borderWidth: 1, borderColor: 'rgba(245,196,81,0.4)',
+  },
+  badgeText: { color: '#FFD86B', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  title: { color: '#fff', fontSize: 30, fontWeight: '900', letterSpacing: -0.5, marginTop: 10 },
+  subtitle: { color: Brand.textSecondary, fontSize: 13, marginTop: 4, textAlign: 'center' },
+
+  halo: { position: 'absolute', alignSelf: 'center' },
+  bulb: {
     position: 'absolute',
-    top: -12,
-    zIndex: 10,
-    alignSelf: 'center',
-  },
-  pointerText: {
-    fontSize: 32,
-    color: Colors.primary,
-  },
-  wheelShadow: {
-    width: WHEEL_SIZE,
-    height: WHEEL_SIZE,
-    borderRadius: RADIUS,
-    overflow: 'hidden',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-  },
-  spinButtonContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  spinningText: {
-    marginTop: 8,
-    fontSize: 14,
-    color: Colors.primary,
-    fontWeight: '600',
-  },
-  spinButton: {
-    borderRadius: 30,
-    overflow: 'hidden',
-    elevation: 8,
-    shadowColor: '#FBBF24',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-  },
-  spinButtonGradient: {
-    backgroundColor: '#FBBF24',
-    paddingVertical: 15,
-    paddingHorizontal: 45,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  spinButtonText: {
-    fontWeight: '800',
-    fontSize: 18,
-    color: '#1E293B',
-    letterSpacing: 0.5,
-  },
-  resultContainer: {
-    alignItems: 'center',
-  },
-  resultText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1E293B',
-    marginBottom: 16,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  errorContainer: {
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#EF4444',
-    marginBottom: 8,
-  },
-  errorText: {
-    fontSize: 15,
-    color: '#64748B',
-    textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 22,
-  },
-  closeButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 25,
-    paddingVertical: 12,
-    paddingHorizontal: 28,
+    backgroundColor: '#FFF8DC',
+    shadowColor: '#FFD86B', shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 },
     elevation: 4,
   },
-  closeButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
+  hub: {
+    position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 10,
   },
-  confettiContainer: {
-    ...StyleSheet.absoluteFillObject,
+  pointer: {
+    position: 'absolute', alignSelf: 'center', zIndex: 10,
+    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 12,
   },
-  confetti: {
-    position: 'absolute',
-    top: 0,
+
+  legend: { flexDirection: 'row', gap: 8, marginTop: 18 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
   },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
+  chipText: { color: Brand.textSecondary, fontSize: 12, fontWeight: '700' },
+
+  footer: { width: '100%', marginTop: 18, alignItems: 'center' },
+  spinShadow: {
+    width: '100%', borderRadius: 22,
+    shadowColor: '#F5A524', shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12,
+  },
+  spinBtn: { borderRadius: 22, paddingVertical: 17, alignItems: 'center' },
+  spinText: { color: '#2A1B00', fontSize: 18, fontWeight: '900', letterSpacing: 1.5 },
+
+  resultCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22 },
+  resultEmoji: { fontSize: 38 },
+  resultTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '900' },
+  resultMsg: { color: 'rgba(3,20,13,0.8)', fontSize: 13.5, fontWeight: '600', marginTop: 2 },
+  doneBtn: {
+    marginTop: 12, paddingVertical: 15, borderRadius: 20, alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+  },
+  doneText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  errorCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22,
+    backgroundColor: 'rgba(255,107,107,0.10)', borderWidth: 1, borderColor: 'rgba(255,107,107,0.3)',
+  },
+  errorTitle: { color: '#FFB4B4', fontSize: 17, fontWeight: '800' },
+  errorText: { color: Brand.textSecondary, fontSize: 13.5, marginTop: 2 },
 });

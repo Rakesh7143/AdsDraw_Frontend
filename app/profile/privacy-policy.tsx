@@ -4,30 +4,32 @@ import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SUPPORT_EMAIL, WEBSITE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
 
 // ─── DESIGN TOKENS (reuse your existing ones) ──────────────
 const T = {
-  bg: '#09090B',
-  bgCard: '#111114',
-  glass: 'rgba(255,255,255,0.04)',
-  glassBorder: 'rgba(255,255,255,0.08)',
-  green: '#9BE22D',
-  greenGlow: '#B8FF3D',
-  purple: '#8B5CF6',
-  red: '#FF5C5C',
-  white: '#FFFFFF',
-  textSec: '#B5B5B5',
-  textMuted: '#707070',
-  divider: 'rgba(255,255,255,0.08)',
+  bg: "#172B4D",
+  bgCard: '#F7FAFC',
+  glass: '#FFFFFF',
+  glassBorder: '#E9ECEF',
+  green: '#2DCE89',
+  greenGlow: '#5BE3A8',
+  purple: '#5E72E4',
+  red: '#F5365C',
+  white: '#172B4D',
+  textSec: '#525F7F',
+  textMuted: '#8898AA',
+  divider: '#EEF1F6',
 };
 
 export default function PrivacyPolicyScreen() {
   return (
+    <AppBackground>
     <View style={styles.container}>
       {/* ─── HEADER ───────────────────────────────────────── */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Feather name="arrow-left" size={22} color={T.white} />
+          <Feather name="arrow-left" size={22} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Privacy Policy</Text>
         <View style={{ width: 38 }} />
@@ -40,13 +42,13 @@ export default function PrivacyPolicyScreen() {
       >
         {/* ─── BRAND / META ──────────────────────────────── */}
         <View style={styles.brandBox}>
-          <Text style={styles.brand}>Rozona</Text>
+          <Text style={styles.brand}>Roz Pick</Text>
           <Text style={styles.meta}>Effective Date: July 27, 2026  •  Version 1.0</Text>
         </View>
 
         {/* ─── INTRO ──────────────────────────────────────── */}
         <Text style={styles.intro}>
-          This Privacy Policy explains how Rozona ("Rozona," "we," "us," or "our") collects, uses, discloses, and safeguards information when you use our mobile application and related services (collectively, the "Service"). By accessing or using the Service, you acknowledge that you have read, understood, and agree to the practices described in this Policy.
+          This Privacy Policy explains how Roz Pick ("Roz Pick," "we," "us," or "our") collects, uses, discloses, and safeguards information when you use our mobile application and related services (collectively, the "Service"). By accessing or using the Service, you acknowledge that you have read, understood, and agree to the practices described in this Policy.
         </Text>
 
         {/* ─── TABLE OF CONTENTS ─────────────────────────── */}
@@ -64,7 +66,7 @@ export default function PrivacyPolicyScreen() {
         {/* ─── SECTIONS ───────────────────────────────────── */}
         <Section number="1" title="Scope and Acceptance">
           <Text style={styles.bodyText}>
-            This Policy applies to all users of the Rozona mobile application, available for Android and iOS, and any associated websites operated under the domain adsdraw.in. It does not apply to third-party websites, products, or services that may be linked to or accessible from within the Service, which are governed by their own privacy policies.
+            This Policy applies to all users of the Roz Pick mobile application, available for Android and iOS, and any associated websites operated under the domain adsdraw.in. It does not apply to third-party websites, products, or services that may be linked to or accessible from within the Service, which are governed by their own privacy policies.
           </Text>
         </Section>
 
@@ -92,7 +94,7 @@ export default function PrivacyPolicyScreen() {
           <View style={styles.callout}>
             <Text style={styles.calloutText}>
               <Text style={{ fontWeight: '700' }}>Note on financial data: </Text>
-              Rozona collects UPI identifiers solely to facilitate the transfer of winnings and referral bonuses to your chosen account. We do not collect, store, or have access to your bank account number, card details, or UPI PIN.
+              Roz Pick collects UPI identifiers solely to facilitate the transfer of winnings and referral bonuses to your chosen account. We do not collect, store, or have access to your bank account number, card details, or UPI PIN.
             </Text>
           </View>
         </Section>
@@ -101,7 +103,7 @@ export default function PrivacyPolicyScreen() {
           <Text style={styles.bodyText}>We process the information described above for the following purposes:</Text>
           <BulletList
             items={[
-              'To create, authenticate, and administer your Rozona account;',
+              'To create, authenticate, and administer your Roz Pick account;',
               'To operate core Service functionality, including daily number selection, wallet management, and the referral program;',
               'To process, verify, and disburse withdrawal requests;',
               'To detect, investigate, and prevent fraud, duplicate account creation, and abuse of the Service, including through device fingerprinting;',
@@ -150,7 +152,7 @@ export default function PrivacyPolicyScreen() {
 
         <Section number="6" title="Data Storage, Transfer, and Security">
           <Text style={styles.bodyText}>
-            Your information is stored on servers hosted via Amazon Web Services. All data transmitted between the Rozona application and our servers is encrypted in transit using industry-standard TLS/HTTPS protocols. Passwords are stored using one-way cryptographic hashing and are never retained in plain text.
+            Your information is stored on servers hosted via Amazon Web Services. All data transmitted between the Roz Pick application and our servers is encrypted in transit using industry-standard TLS/HTTPS protocols. Passwords are stored using one-way cryptographic hashing and are never retained in plain text.
           </Text>
           <Text style={styles.bodyText}>
             While we implement commercially reasonable technical and organizational safeguards to protect your information, no method of electronic transmission or storage is completely secure. We cannot guarantee absolute security and encourage you to take independent precautions, such as using a strong, unique password.
@@ -197,7 +199,7 @@ export default function PrivacyPolicyScreen() {
 
         <Section number="10" title="Age and Eligibility Requirements">
           <Text style={styles.bodyText}>
-            By using Rozona, you represent and warrant that you are at least 18 years of age and legally capable of entering into a binding agreement under the laws of your jurisdiction of residence.
+            By using Roz Pick, you represent and warrant that you are at least 18 years of age and legally capable of entering into a binding agreement under the laws of your jurisdiction of residence.
           </Text>
         </Section>
 
@@ -223,9 +225,10 @@ export default function PrivacyPolicyScreen() {
           </View>
         </Section>
 
-        <Text style={styles.footer}>© 2026 Rozona. All rights reserved.</Text>
+        <Text style={styles.footer}>© 2026 Roz Pick. All rights reserved.</Text>
       </ScrollView>
     </View>
+    </AppBackground>
   );
 }
 
@@ -301,7 +304,7 @@ const tocItems = [
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: T.bg,
+    backgroundColor: "transparent",
   },
   header: {
     flexDirection: 'row',
@@ -310,24 +313,24 @@ const styles = StyleSheet.create({
     paddingTop: 52,
     paddingBottom: 16,
     paddingHorizontal: 20,
-    backgroundColor: T.bgCard,
+    backgroundColor: 'transparent',
     borderBottomWidth: 1,
-    borderBottomColor: T.divider,
+    borderBottomColor: 'rgba(255,255,255,0.12)',
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: T.glass,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
-    borderColor: T.glassBorder,
+    borderColor: 'rgba(255,255,255,0.28)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: T.white,
+    color: '#FFFFFF',
     flex: 1,
     textAlign: 'center',
   },
@@ -335,9 +338,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 14,
+    marginTop: 14,
+    marginBottom: 40,
+    borderRadius: 18,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 60,
+    paddingTop: 24,
+    paddingBottom: 32,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
   },
   brandBox: {
     marginBottom: 24,
@@ -361,7 +370,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   tocCard: {
-    backgroundColor: T.glass,
+    backgroundColor: T.bgCard,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 16,
@@ -440,6 +449,7 @@ const styles = StyleSheet.create({
   },
   tableRowEven: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
   },
   tableCell: {
     fontSize: 14,
@@ -495,6 +505,7 @@ const styles = StyleSheet.create({
   },
   contactCard: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 16,

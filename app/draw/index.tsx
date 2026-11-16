@@ -19,6 +19,10 @@ import {
 } from 'react-native';
 
 import { BASE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
+import TimeFormatToggle from '@/components/ui/TimeFormatToggle';
+import { useTimeFormat } from '@/utils/timeFormat';
+import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 const DAILY_AD_LIMIT = 2;
 const TOTAL_NUMBERS = 99;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -26,27 +30,33 @@ const isSmallDevice = SCREEN_WIDTH < 380;
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {
-  bg: '#09090B',
-  bgCard: '#111114',
-  glass: 'rgba(255,255,255,0.04)',
-  glassBorder: 'rgba(255,255,255,0.08)',
-  green: '#9BE22D',
-  greenGlow: '#B8FF3D',
-  greenDim: 'rgba(155,226,45,0.15)',
-  purple: '#8B5CF6',
+  bg: "#172B4D",
+  bgCard: '#F7FAFC',
+  glass: '#FFFFFF',
+  glassBorder: '#E9ECEF',
+  green: '#2DCE89',
+  greenGlow: '#5BE3A8',
+  greenDim: 'rgba(45,206,137,0.15)',
+  purple: '#5E72E4',
   purpleDim: 'rgba(139,92,246,0.15)',
   blue: '#3B82F6',
   blueDim: 'rgba(59,130,246,0.15)',
-  gold: '#F5C451',
+  gold: '#F5A524',
   goldDim: 'rgba(245,196,81,0.15)',
-  red: '#FF5C5C',
-  white: '#FFFFFF',
-  textSec: '#B5B5B5',
-  textMuted: '#707070',
-  divider: 'rgba(255,255,255,0.08)',
+  red: '#F5365C',
+  white: '#172B4D',
+  textSec: '#525F7F',
+  textMuted: '#8898AA',
+  divider: '#EEF1F6',
 };
 
 export default function PickNumberScreen() {
+  const tf = useTimeFormat();
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
   // ============ STATE (EXACTLY AS ORIGINAL) ============
   const [pickingClosed, setPickingClosed] = useState(false);
   const [adsWatched, setAdsWatched] = useState(0);
@@ -251,6 +261,7 @@ export default function PickNumberScreen() {
 
   // ============ MAIN RENDER ============
   return (
+    <AppBackground>
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
@@ -262,7 +273,7 @@ export default function PickNumberScreen() {
         {/* ===== HEADER ===== */}
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Feather name="arrow-left" size={22} color={T.white} />
+            <Feather name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Select Your Lucky Number</Text>
@@ -277,6 +288,7 @@ export default function PickNumberScreen() {
           <View style={styles.countdownHeader}>
             <Feather name="clock" size={16} color={T.textSec} />
             <Text style={styles.countdownLabel}>Selection closes in (IST)</Text>
+            <View style={{ marginLeft: 'auto' }}><TimeFormatToggle /></View>
           </View>
           <View style={styles.countdownRow}>
             <View style={styles.countCell}>
@@ -294,7 +306,8 @@ export default function PickNumberScreen() {
               <Text style={styles.countCellUnit}>SEC</Text>
             </View>
           </View>
-          <Text style={styles.countdownHint}>Daily selection window: 12:00 AM – 5:00 PM IST</Text>
+          <Text style={styles.nowClock}>Now {tf.clock(now, true)} IST</Text>
+          <Text style={styles.countdownHint}>Daily selection window: {tf.hour(0)} – {tf.hour(17)} IST</Text>
         </View>
 
         {/* ===== STATUS CARDS ===== */}
@@ -382,7 +395,7 @@ export default function PickNumberScreen() {
               activeOpacity={0.85}
             >
               {submitting ? (
-                <ActivityIndicator color="#0a1a00" />
+                <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.submitBtnText}>Submit Number</Text>
               )}
@@ -434,6 +447,7 @@ export default function PickNumberScreen() {
         </Modal>
       </Animated.View>
     </ScrollView>
+    </AppBackground>
   );
 }
 
@@ -452,7 +466,7 @@ function StatusCard({ icon, label, value, accent }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: T.bg,
+    backgroundColor: "transparent",
   },
   center: {
     justifyContent: 'center',
@@ -461,11 +475,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     paddingTop: 50,
-    paddingBottom: 100,
+    paddingBottom: TAB_BAR_SPACE,
   },
   loadingText: {
     marginTop: 12,
-    color: T.textMuted,
+    color: 'rgba(255,255,255,0.8)',
     fontSize: 14,
   },
   // Header
@@ -478,9 +492,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: T.glass,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
-    borderColor: T.glassBorder,
+    borderColor: 'rgba(255,255,255,0.28)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -491,16 +505,17 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: T.white,
+    color: '#FFFFFF',
   },
   headerSubtitle: {
     fontSize: 13,
-    color: T.textSec,
+    color: 'rgba(255,255,255,0.8)',
     marginTop: 4,
   },
   // Glass card
   glassCard: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 24,
@@ -557,6 +572,7 @@ const styles = StyleSheet.create({
     color: T.green,
     marginTop: -8,
   },
+  nowClock: { fontSize: 13, color: T.white, fontWeight: '800', textAlign: 'center', marginTop: 10, fontVariant: ['tabular-nums'] },
   countdownHint: {
     fontSize: 11,
     color: T.textMuted,
@@ -571,6 +587,7 @@ const styles = StyleSheet.create({
   statusCard: {
     flex: 1,
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderRadius: 16,
     borderWidth: 1,
     padding: 12,
@@ -661,6 +678,7 @@ const styles = StyleSheet.create({
   },
   tile: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1.5,
     borderColor: T.glassBorder,
     justifyContent: 'center',
@@ -693,7 +711,7 @@ const styles = StyleSheet.create({
     color: T.white,
   },
   tileTextSelected: {
-    color: T.white,
+    color: '#FFFFFF',
   },
   // Action buttons
   actionRow: {
@@ -710,6 +728,7 @@ const styles = StyleSheet.create({
   },
   randomBtn: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.purple + '50',
     flexDirection: 'row',
@@ -731,7 +750,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontWeight: '800',
     fontSize: 16,
-    color: '#0a1a00',
+    color: '#FFFFFF',
   },
   btnDisabled: {
     opacity: 0.5,
@@ -805,6 +824,7 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
   },
@@ -822,6 +842,6 @@ const styles = StyleSheet.create({
   },
   confirmBtnText: {
     fontWeight: '700',
-    color: '#0a1a00',
+    color: '#FFFFFF',
   },
 });

@@ -14,9 +14,11 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-import Colors from '../../constants/colors';
 
 import { BASE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
+import AppLogo from '@/components/ui/AppLogo';
+import { Brand, Card } from '@/constants/brand';
 
 export default function ForgotPasswordScreen() {
   const [step, setStep] = useState(1); // 1: email, 2: otp, 3: reset
@@ -107,8 +109,12 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
+    <AppBackground variant="hero">
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <View style={styles.logoWrap}>
+          <AppLogo size={76} wordmark="below" />
+        </View>
         <View style={styles.card}>
           <Text style={styles.title}>Reset Password</Text>
           <Text style={styles.subtitle}>
@@ -124,6 +130,7 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.label}>Email</Text>
               <TextInput
                 style={styles.input}
+                placeholderTextColor="#ADB5BD"
                 placeholder="your@email.com"
                 value={email}
                 onChangeText={setEmail}
@@ -131,8 +138,8 @@ export default function ForgotPasswordScreen() {
                 autoCapitalize="none"
               />
               <TouchableOpacity style={styles.button} onPress={sendOtp} disabled={loading}>
-                <LinearGradient colors={[Colors.primary, '#8B5CF6']} style={styles.buttonGradient}>
-                  {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Send OTP</Text>}
+                <LinearGradient colors={['#5BE3A8', '#16C784', '#1AAE6F']} style={styles.buttonGradient}>
+                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>Send OTP</Text>}
                 </LinearGradient>
               </TouchableOpacity>
             </>
@@ -143,6 +150,7 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.label}>OTP</Text>
               <TextInput
                 style={styles.input}
+                placeholderTextColor="#ADB5BD"
                 placeholder="Enter 6-digit OTP"
                 value={otp}
                 onChangeText={setOtp}
@@ -150,8 +158,8 @@ export default function ForgotPasswordScreen() {
                 maxLength={6}
               />
               <TouchableOpacity style={styles.button} onPress={verifyOtp} disabled={loading}>
-                <LinearGradient colors={[Colors.primary, '#8B5CF6']} style={styles.buttonGradient}>
-                  {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Verify OTP</Text>}
+                <LinearGradient colors={['#5BE3A8', '#16C784', '#1AAE6F']} style={styles.buttonGradient}>
+                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>Verify OTP</Text>}
                 </LinearGradient>
               </TouchableOpacity>
               <TouchableOpacity onPress={sendOtp} style={{ marginTop: 12 }}>
@@ -165,97 +173,72 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.label}>New Password</Text>
               <TextInput
                 style={styles.input}
+                placeholderTextColor="#ADB5BD"
                 placeholder="Enter new password"
                 value={newPassword}
                 onChangeText={setNewPassword}
                 secureTextEntry
               />
               <TouchableOpacity style={styles.button} onPress={resetPassword} disabled={loading}>
-                <LinearGradient colors={[Colors.primary, '#8B5CF6']} style={styles.buttonGradient}>
-                  {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Reset Password</Text>}
+                <LinearGradient colors={['#5BE3A8', '#16C784', '#1AAE6F']} style={styles.buttonGradient}>
+                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>Reset Password</Text>}
                 </LinearGradient>
               </TouchableOpacity>
             </>
           )}
         </View>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20 }}>
+          <Text style={styles.backText}>← Back to login</Text>
+        </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     padding: 20,
-    paddingTop: Platform.OS === 'ios' ? 100 : 80,
+    paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
+  logoWrap: { alignItems: 'center', marginBottom: 28 },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 24,
+    backgroundColor: Card.bg,
+    borderRadius: Card.radius,
     padding: 24,
     width: '100%',
     maxWidth: 500,
     alignSelf: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.12,
-    shadowRadius: 60,
-    elevation: 12,
+    ...Card.shadow,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#1E293B',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: '#64748B',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 6,
-  },
+  title: { fontSize: 24, fontWeight: '800', color: Card.title, textAlign: 'center', marginBottom: 8 },
+  subtitle: { fontSize: 15, color: Card.text, textAlign: 'center', marginBottom: 24 },
+  label: { fontSize: 14, fontWeight: '700', color: Card.text, marginBottom: 6 },
   input: {
-    backgroundColor: '#fff',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    backgroundColor: Card.bgSoft,
+    borderWidth: 1,
+    borderColor: Card.border,
     borderRadius: 12,
     padding: 14,
     fontSize: 15,
+    color: Card.title,
     marginBottom: 16,
   },
   button: {
-    borderRadius: 50,
+    borderRadius: 18,
     overflow: 'hidden',
     marginTop: 8,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowColor: Brand.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    elevation: 10,
   },
-  buttonGradient: {
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 50,
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  resendText: {
-    color: Colors.primary,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
+  buttonGradient: { paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: Brand.onPrimary, fontWeight: '800', fontSize: 16 },
+  resendText: { color: Brand.indigo, fontWeight: '700', textAlign: 'center' },
+  backText: { color: Brand.textSecondary, fontWeight: '600', textAlign: 'center' },
 });

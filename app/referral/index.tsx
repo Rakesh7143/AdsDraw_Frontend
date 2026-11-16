@@ -1,467 +1,410 @@
-// app/referral/index.tsx
+// app/referral/index.tsx — Argon-style "Invite & Earn"
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import AuthService from '../../utils/auth';
+import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import * as Clipboard from "expo-clipboard";
-import ApiService from '../../utils/api';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-    ActivityIndicator,
-    Alert,
-    Animated,
-    Linking,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from 'react-native';
+import { Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BASE_URL } from '@/constants/config';
-const REGISTRATION_BONUS = 10;
+import AppBackground from '@/components/ui/AppBackground';
+import { TAB_BAR_SPACE } from '@/components/UserTabBar';
+import Avatar from '@/components/ui/Avatar';
+import GlassCard from '@/components/ui/GlassCard';
+import GradientButton from '@/components/ui/GradientButton';
+import ScreenHeader from '@/components/ui/ScreenHeader';
+import { Brand, Card, IconShape, IconTone } from '@/constants/brand';
+import { WEBSITE_URL } from '@/constants/config';
+import ApiService from '../../utils/api';
 
-// ─── DESIGN TOKENS ─────────────────────────────────────────
-const T = {
-    bg: '#09090B',
-    bgCard: '#111114',
-    glass: 'rgba(255,255,255,0.04)',
-    glassBorder: 'rgba(255,255,255,0.08)',
-    green: '#9BE22D',
-    greenGlow: '#B8FF3D',
-    greenDim: 'rgba(155,226,45,0.15)',
-    purple: '#8B5CF6',
-    purpleDim: 'rgba(139,92,246,0.15)',
-    blue: '#3B82F6',
-    gold: '#F5C451',
-    red: '#FF5C5C',
-    white: '#FFFFFF',
-    textSec: '#B5B5B5',
-    textMuted: '#707070',
-    divider: 'rgba(255,255,255,0.08)',
+// Mirrors backend settings.REFERRAL_* values
+const SIGNUP_BONUS = 10;
+const ACTIVE_BONUS = 40;
+const ACTIVE_DAYS = 10;
+const WITHDRAW_BONUS = 500;
+
+type ReferredUser = {
+    id: number;
+    name: string;
+    username: string;
+    earned: number;
+    active_days?: number;
+    required_days?: number;
+    activity_reward_paid?: boolean;
+    joined_date?: string;
 };
+type Leader = { rank: number; username: string; referral_count?: number; earnings: number };
 
 export default function ReferralScreen() {
-    // ─── STATE (unchanged) ─────────────────────────────────
+    const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [stats, setStats] = useState({ total_referrals: 0, total_earnings: 0 });
-    const [referredUsers, setReferredUsers] = useState<any[]>([]);
-    const [leaderboard, setLeaderboard] = useState<any[]>([]);
+    const [users, setUsers] = useState<ReferredUser[]>([]);
+    const [leaderboard, setLeaderboard] = useState<Leader[]>([]);
     const [refCode, setRefCode] = useState('');
     const [error, setError] = useState('');
-    const isMountedRef = useRef(true);
-
-    // Animation
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    useEffect(() => {
-        Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }).start();
-    }, []);
-
-    // ─── HELPERS (unchanged) ──────────────────────────────
-    const getAuthHeaders = async () => {
-        const token = await AuthService.getValidAccessToken();
-
-        if (!token) {
-            await AuthService.logout();
-            router.replace('/auth/login');
-            return null;
-        }
-
-        return {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-        };
-    };
+    const mounted = useRef(true);
+    const fade = useRef(new Animated.Value(0)).current;
 
     const safeJson = async (res: Response) => {
-        const text = await res.text();
         try {
-            return JSON.parse(text);
-        } catch (e) {
-            console.error('Failed to parse JSON. Response starts with:', text.substring(0, 100));
+            return JSON.parse(await res.text());
+        } catch {
             return null;
         }
     };
 
-    const fetchReferralData = useCallback(async () => {
-        setLoading(true);
+    const load = useCallback(async () => {
         setError('');
-
         try {
             const [usersRes, lbRes] = await Promise.all([
                 ApiService.get('/api/referral/referred-users/'),
                 ApiService.get('/api/leaderboard/'),
             ]);
-
-            if (!isMountedRef.current) return;
-
+            if (!mounted.current) return;
             const usersData = await safeJson(usersRes);
             const lbData = await safeJson(lbRes);
 
-            console.log('Users data:', usersData);
-            console.log('Leaderboard data:', lbData);
-
-            if (usersData && usersData.success) {
+            if (usersData?.success) {
                 setRefCode(usersData.referral_code || '');
-                const users = usersData.referred_users || [];
-                setReferredUsers(users);
-
-                const totalEarned = users.reduce(
-                    (sum: number, user: any) => sum + Number(user.earned || 0),
-                    0
-                );
-                setStats({
-                    total_referrals: users.length,
-                    total_earnings: totalEarned,
-                });
+                setUsers(usersData.referred_users || []);
             } else {
                 setError(usersData?.error || 'Unable to load referral data');
-                setReferredUsers([]);
+                setUsers([]);
             }
-
-            if (lbData && lbData.success) {
-                setLeaderboard(lbData.leaderboard || []);
-            }
+            if (lbData?.success) setLeaderboard(lbData.leaderboard || []);
         } catch (err: any) {
             if (err?.message === 'SESSION_EXPIRED') {
                 router.replace('/auth/login');
                 return;
             }
-            console.error('Referral Error:', err);
-            if (isMountedRef.current) {
-                setError('Network error – please make sure your server is running.');
-            }
+            if (mounted.current) setError('Network error – please check your connection.');
         } finally {
-            if (isMountedRef.current) {
+            if (mounted.current) {
                 setLoading(false);
                 setRefreshing(false);
+                Animated.timing(fade, { toValue: 1, duration: 450, useNativeDriver: true }).start();
             }
         }
-    }, []);
+    }, [fade]);
 
     useEffect(() => {
-        isMountedRef.current = true;
-        fetchReferralData();
-        return () => { isMountedRef.current = false; };
-    }, [fetchReferralData]);
+        mounted.current = true;
+        load();
+        return () => {
+            mounted.current = false;
+        };
+    }, [load]);
 
-    const onRefresh = () => {
-        setRefreshing(true);
-        fetchReferralData();
+    const totalEarned = users.reduce((sum, u) => sum + Number(u.earned || 0), 0);
+    const activeFriends = users.filter((u) => u.activity_reward_paid).length;
+    const message = `Join me on Roz Pick! Use my code ${refCode} when you sign up and start winning daily.\n\n${WEBSITE_URL}`;
+
+    const copyCode = async () => {
+        if (!refCode) return;
+        await Clipboard.setStringAsync(refCode);
+        Alert.alert('Copied', `Code ${refCode} copied to clipboard.`);
     };
-
-    const copyReferralCode = async () => {
-        if (refCode) {
-            await Clipboard.setStringAsync(refCode);
-            Alert.alert('Copied', `Code ${refCode} copied!`);
-        }
-    };
-
-    const shareWhatsApp = () => {
-        const message = `Join me on Rozona! Use code: ${refCode} to get bonus ₹${REGISTRATION_BONUS}!`;
-        const url = `whatsapp://send?text=${encodeURIComponent(message)}`;
-        Linking.openURL(url).catch(() => Alert.alert('WhatsApp not installed'));
-    };
-
-    // ─── LOADING ────────────────────────────────────────
-    if (loading && !refreshing) {
-        return (
-            <View style={[styles.centered, { backgroundColor: T.bg }]}>
-                <ActivityIndicator size="large" color={T.green} />
-                <Text style={styles.loadingText}>Loading referrals…</Text>
-            </View>
-        );
-    }
+    const shareAny = () => refCode && Share.share({ message }).catch(() => {});
+    const shareWhatsApp = () =>
+        refCode && Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert('WhatsApp', 'WhatsApp is not installed'));
 
     return (
-        <ScrollView
-            style={styles.container}
-            contentContainerStyle={styles.content}
-            refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.green} />
-            }
-        >
-            <Animated.View style={{ opacity: fadeAnim }}>
-                {/* ── HEADER ── */}
-                <LinearGradient colors={[T.bgCard, T.bg]} style={styles.header}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-                        <Feather name="arrow-left" size={22} color={T.white} />
-                    </TouchableOpacity>
-                    <View style={{ marginLeft: 12 }}>
-                        <Text style={styles.headerTitle}>Invite & Earn</Text>
-                        <Text style={styles.headerSub}>Share your code, earn rewards</Text>
-                    </View>
-                </LinearGradient>
+        <AppBackground>
+            <ScrollView
+                contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            load();
+                        }}
+                        tintColor="#FFFFFF"
+                        colors={[Brand.indigo]}
+                    />
+                }
+            >
+                <ScreenHeader title="Invite & Earn" subtitle="Share your code, earn rewards" />
 
-                {/* ── REFERRAL CODE CARD ── */}
-                <View style={styles.glassCard}>
-                    <View style={styles.codeHeader}>
-                        <MaterialCommunityIcons name="ticket-percent-outline" size={20} color={T.green} />
-                        <Text style={styles.codeLabel}>Your Referral Code</Text>
-                    </View>
-                    <View style={styles.codeRow}>
-                        <Text style={styles.codeText}>{refCode || 'LOADING'}</Text>
-                        <TouchableOpacity style={styles.copyBtn} onPress={copyReferralCode}>
-                            <Feather name="copy" size={16} color={T.green} />
-                            <Text style={styles.copyBtnText}>Copy</Text>
-                        </TouchableOpacity>
-                    </View>
-                    <TouchableOpacity style={styles.shareBtn} onPress={shareWhatsApp}>
-                        <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
-                        <Text style={styles.shareBtnText}>Share on WhatsApp</Text>
-                    </TouchableOpacity>
-                </View>
+                <View style={styles.body}>
+                    {/* ─── HERO: code + share ─── */}
+                    <View style={styles.hero}>
+                        <LinearGradient colors={['#F5365C', '#F56036']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                        <View style={[styles.heroCircle, { right: -60, top: -60, width: 180, height: 180 }]} />
+                        <View style={[styles.heroCircle, { left: -30, bottom: -40, width: 110, height: 110 }]} />
 
-                {/* ── STATS ── */}
-                <View style={styles.statsGrid}>
-                    <View style={[styles.glassCard, styles.statCard]}>
-                        <Feather name="users" size={20} color={T.green} />
-                        <Text style={styles.statValue}>{stats.total_referrals}</Text>
-                        <Text style={styles.statLabel}>Total Referrals</Text>
-                    </View>
-                    <View style={[styles.glassCard, styles.statCard]}>
-                        <MaterialCommunityIcons name="cash-multiple" size={20} color={T.gold} />
-                        <Text style={[styles.statValue, { color: T.gold }]}>₹{stats.total_earnings.toFixed(0)}</Text>
-                        <Text style={styles.statLabel}>Total Earned</Text>
-                    </View>
-                </View>
-
-                {/* ── HOW IT WORKS ── */}
-                <View style={styles.glassCard}>
-                    <View style={styles.sectionHeader}>
-                        <Feather name="info" size={18} color={T.textSec} />
-                        <Text style={styles.sectionTitle}>How It Works</Text>
-                    </View>
-                    <View style={styles.flowRow}>
-                        <FlowStep icon={<Feather name="share-2" size={22} color={T.purple} />} title="Share Code" desc="Friend registers" />
-                        <FlowStep icon={<MaterialCommunityIcons name="gift-outline" size={22} color={T.green} />} title="Get ₹10" desc="Instant reward" />
-                        <FlowStep icon={<Feather name="dollar-sign" size={22} color={T.gold} />} title="Earn ₹500" desc="When friend withdraws" />
-                    </View>
-                </View>
-
-                {/* ── MY REFERRALS ── */}
-                <View style={styles.glassCard}>
-                    <View style={styles.sectionHeader}>
-                        <Feather name="list" size={18} color={T.textSec} />
-                        <Text style={styles.sectionTitle}>My Referrals ({referredUsers.length})</Text>
-                    </View>
-                    {error !== '' && (
-                        <View style={styles.errorCard}>
-                            <Feather name="alert-circle" size={18} color={T.red} />
-                            <Text style={styles.errorText}>{error}</Text>
-                        </View>
-                    )}
-                    {referredUsers.length === 0 ? (
-                        <View style={styles.emptyState}>
-                            <MaterialCommunityIcons name="account-group-outline" size={40} color={T.textMuted} />
-                            <Text style={styles.emptyText}>No referrals yet. Share your code!</Text>
-                        </View>
-                    ) : (
-                        referredUsers.map((user, idx) => (
-                            <View key={user.id || idx} style={styles.userRow}>
-                                <View style={styles.userAvatar}>
-                                    <Text style={styles.userAvatarText}>
-                                        {user.name ? user.name.charAt(0).toUpperCase() : '?'}
-                                    </Text>
-                                </View>
-                                <View style={styles.userInfo}>
-                                    <Text style={styles.userName}>{user.name}</Text>
-                                    <Text style={styles.userUsername}>@{user.username}</Text>
-                                    {user.joined_date && (
-                                        <Text style={styles.joinedDate}>Joined {user.joined_date}</Text>
-                                    )}
-                                </View>
-                                <View style={styles.earnedBadge}>
-                                    <Text style={styles.earned}>₹{Number(user.earned).toFixed(0)}</Text>
-                                </View>
+                        <View style={styles.heroTop}>
+                            <View style={styles.heroIcon}>
+                                <MaterialCommunityIcons name="gift-outline" size={26} color="#FFFFFF" />
                             </View>
-                        ))
-                    )}
-                </View>
-
-                {/* ── LEADERBOARD ── */}
-                {leaderboard.length > 0 && (
-                    <View style={styles.glassCard}>
-                        <View style={styles.sectionHeader}>
-                            <MaterialCommunityIcons name="trophy-outline" size={18} color={T.gold} />
-                            <Text style={styles.sectionTitle}>Top Referrers</Text>
-                        </View>
-                        {leaderboard.slice(0, 5).map((item, idx) => (
-                            <View key={idx} style={styles.lbRow}>
-                                <View style={[styles.rankBadge, idx === 0 && { backgroundColor: T.gold }, idx === 1 && { backgroundColor: T.textSec }, idx === 2 && { backgroundColor: '#CD7F32' }]}>
-                                    <Text style={styles.rankText}>{item.rank}</Text>
-                                </View>
-                                <Text style={styles.lbName}>{item.username}</Text>
-                                <Text style={styles.lbEarnings}>₹{Number(item.earnings).toFixed(0)}</Text>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.heroTitle}>Earn up to ₹{SIGNUP_BONUS + ACTIVE_BONUS + WITHDRAW_BONUS}</Text>
+                                <Text style={styles.heroSub}>for every friend you invite</Text>
                             </View>
-                        ))}
+                        </View>
+
+                        <Pressable onPress={copyCode} style={({ pressed }) => [styles.codeBox, pressed && { opacity: 0.85 }]}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.codeLabel}>YOUR CODE</Text>
+                                <Text style={styles.code} numberOfLines={1} adjustsFontSizeToFit>
+                                    {loading ? '········' : refCode || '—'}
+                                </Text>
+                            </View>
+                            <View style={styles.copyChip}>
+                                <Feather name="copy" size={14} color="#F5365C" />
+                                <Text style={styles.copyText}>Copy</Text>
+                            </View>
+                        </Pressable>
+
+                        <View style={styles.heroActions}>
+                            <GradientButton
+                                title="WhatsApp"
+                                variant="white"
+                                compact
+                                icon={<Ionicons name="logo-whatsapp" size={17} color="#25D366" />}
+                                onPress={shareWhatsApp}
+                                style={{ flex: 1 }}
+                            />
+                            <GradientButton
+                                title="More"
+                                variant="ghost"
+                                compact
+                                icon={<Feather name="share-2" size={15} color="#FFFFFF" />}
+                                onPress={shareAny}
+                                style={{ flex: 1 }}
+                            />
+                        </View>
                     </View>
-                )}
-            </Animated.View>
-        </ScrollView>
+
+                    <Animated.View style={{ opacity: fade }}>
+                        {/* ─── STATS ─── */}
+                        <View style={styles.statsRow}>
+                            <StatCard tone="primary" icon="people" value={String(users.length)} label="Friends invited" />
+                            <StatCard tone="success" icon="cash" value={`₹${totalEarned.toFixed(0)}`} label="Total earned" />
+                            <StatCard tone="warning" icon="flash" value={String(activeFriends)} label="Active friends" />
+                        </View>
+
+                        {/* ─── HOW IT WORKS (timeline) ─── */}
+                        <Text style={styles.sectionTitle}>How it works</Text>
+                        <GlassCard>
+                            <Step n={1} tone="primary" icon="share-social" title="Share your code" desc="Send it on WhatsApp or any app." />
+                            <Step n={2} tone="success" icon="person-add" title={`₹${SIGNUP_BONUS} when they join`} desc="Credited instantly when your friend signs up with your code." />
+                            <Step n={3} tone="warning" icon="calendar" title={`₹${ACTIVE_BONUS} after ${ACTIVE_DAYS} active days`} desc={`Your friend plays on ${ACTIVE_DAYS} different days.`} />
+                            <Step n={4} tone="gold" icon="trophy" title={`₹${WITHDRAW_BONUS} on first withdrawal`} desc="Paid when your friend makes their first withdrawal." last />
+                        </GlassCard>
+
+                        {/* ─── MY REFERRALS ─── */}
+                        <View style={styles.sectionHead}>
+                            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>My referrals</Text>
+                            <View style={styles.countPill}>
+                                <Text style={styles.countText}>{users.length}</Text>
+                            </View>
+                        </View>
+                        <GlassCard padded={false}>
+                            {error !== '' && (
+                                <View style={styles.errorBox}>
+                                    <Feather name="alert-circle" size={16} color={Brand.danger} />
+                                    <Text style={styles.errorText}>{error}</Text>
+                                </View>
+                            )}
+                            {loading ? (
+                                [0, 1].map((i) => (
+                                    <View key={i} style={[styles.userRow, i === 0 && styles.divider]}>
+                                        <View style={[styles.skeleton, { width: 44, height: 44, borderRadius: 22 }]} />
+                                        <View style={{ flex: 1, gap: 8 }}>
+                                            <View style={[styles.skeleton, { width: '55%', height: 12 }]} />
+                                            <View style={[styles.skeleton, { width: '35%', height: 10 }]} />
+                                        </View>
+                                    </View>
+                                ))
+                            ) : users.length === 0 ? (
+                                <View style={styles.empty}>
+                                    <View style={[styles.emptyIcon, { backgroundColor: IconShape.primary.bg }]}>
+                                        <MaterialCommunityIcons name="account-group-outline" size={30} color={IconShape.primary.fg} />
+                                    </View>
+                                    <Text style={styles.emptyTitle}>No referrals yet</Text>
+                                    <Text style={styles.emptyText}>Share your code — friends who join will show up here.</Text>
+                                    <GradientButton title="Share my code" compact onPress={shareAny} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+                                </View>
+                            ) : (
+                                users.map((u, idx) => {
+                                    const days = Math.min(u.active_days ?? 0, u.required_days ?? ACTIVE_DAYS);
+                                    const need = u.required_days ?? ACTIVE_DAYS;
+                                    return (
+                                        <View key={u.id ?? idx} style={[styles.userRow, idx < users.length - 1 && styles.divider]}>
+                                            <Avatar name={u.name || u.username} size={44} ring={false} />
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.userName} numberOfLines={1}>{u.name || u.username}</Text>
+                                                <Text style={styles.userMeta} numberOfLines={1}>
+                                                    @{u.username}{u.joined_date ? ` · joined ${u.joined_date}` : ''}
+                                                </Text>
+                                                {u.activity_reward_paid ? (
+                                                    <View style={styles.doneTag}>
+                                                        <Ionicons name="checkmark-circle" size={12} color="#1A8F63" />
+                                                        <Text style={styles.doneText}>Active bonus earned</Text>
+                                                    </View>
+                                                ) : (
+                                                    <View style={styles.dayRow}>
+                                                        <View style={styles.dayTrack}>
+                                                            <LinearGradient
+                                                                colors={['#FB6340', '#FBB140']}
+                                                                start={{ x: 0, y: 0 }}
+                                                                end={{ x: 1, y: 0 }}
+                                                                style={[styles.dayFill, { width: `${Math.max(4, (days / need) * 100)}%` }]}
+                                                            />
+                                                        </View>
+                                                        <Text style={styles.dayText}>{days}/{need} days</Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                            <Text style={styles.earned}>+₹{Number(u.earned || 0).toFixed(0)}</Text>
+                                        </View>
+                                    );
+                                })
+                            )}
+                        </GlassCard>
+
+                        {/* ─── LEADERBOARD ─── */}
+                        {leaderboard.length > 0 && (
+                            <>
+                                <Text style={styles.sectionTitle}>Top referrers</Text>
+                                <GlassCard padded={false}>
+                                    {leaderboard.slice(0, 5).map((l, idx) => (
+                                        <View key={idx} style={[styles.lbRow, idx < Math.min(leaderboard.length, 5) - 1 && styles.divider]}>
+                                            <RankBadge rank={l.rank ?? idx + 1} />
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.userName} numberOfLines={1}>{l.username}</Text>
+                                                {l.referral_count !== undefined && <Text style={styles.userMeta}>{l.referral_count} friends</Text>}
+                                            </View>
+                                            <Text style={styles.lbAmount}>₹{Number(l.earnings || 0).toLocaleString('en-IN')}</Text>
+                                        </View>
+                                    ))}
+                                </GlassCard>
+                            </>
+                        )}
+                    </Animated.View>
+                </View>
+            </ScrollView>
+        </AppBackground>
     );
 }
 
 // ─── SUB-COMPONENTS ─────────────────────────────────
-function FlowStep({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
+function StatCard({ tone, icon, value, label }: { tone: IconTone; icon: string; value: string; label: string }) {
     return (
-        <View style={styles.flowStep}>
-            <View style={styles.flowIconWrap}>{icon}</View>
-            <Text style={styles.flowTitle}>{title}</Text>
-            <Text style={styles.flowDesc}>{desc}</Text>
+        <View style={styles.statCard}>
+            <View style={[styles.statIcon, { backgroundColor: IconShape[tone].bg }]}>
+                <Ionicons name={icon as any} size={18} color={IconShape[tone].fg} />
+            </View>
+            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+            <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
         </View>
+    );
+}
+
+function Step({ n, tone, icon, title, desc, last }: { n: number; tone: IconTone; icon: string; title: string; desc: string; last?: boolean }) {
+    return (
+        <View style={styles.step}>
+            <View style={styles.stepRail}>
+                <View style={[styles.stepIcon, { backgroundColor: IconShape[tone].bg }]}>
+                    <Ionicons name={icon as any} size={18} color={IconShape[tone].fg} />
+                </View>
+                {!last && <View style={styles.stepLine} />}
+            </View>
+            <View style={[styles.stepBody, last && { paddingBottom: 0 }]}>
+                <Text style={styles.stepNum}>STEP {n}</Text>
+                <Text style={styles.stepTitle}>{title}</Text>
+                <Text style={styles.stepDesc}>{desc}</Text>
+            </View>
+        </View>
+    );
+}
+
+function RankBadge({ rank }: { rank: number }) {
+    const medal = rank === 1 ? ['#FFD600', '#FBB140'] : rank === 2 ? ['#CED4DA', '#ADB5BD'] : rank === 3 ? ['#E0A26E', '#B87333'] : null;
+    if (!medal) {
+        return (
+            <View style={[styles.rank, { backgroundColor: Card.bgSoft }]}>
+                <Text style={[styles.rankText, { color: Card.text }]}>{rank}</Text>
+            </View>
+        );
+    }
+    return (
+        <LinearGradient colors={medal as [string, string]} style={styles.rank}>
+            <Text style={styles.rankText}>{rank}</Text>
+        </LinearGradient>
     );
 }
 
 // ─── STYLES ──────────────────────────────────────────
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: T.bg },
-    content: { paddingBottom: 60 },
-    centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    loadingText: { marginTop: 12, color: T.textMuted, fontSize: 14 },
+    body: { paddingHorizontal: 18, width: '100%', maxWidth: 560, alignSelf: 'center' },
+    skeleton: { backgroundColor: '#E9ECEF', borderRadius: 6 },
 
-    // Header
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 20,
-        paddingTop: 60,
-        paddingBottom: 24,
-        borderBottomWidth: 1,
-        borderBottomColor: T.divider,
+    // hero
+    hero: { borderRadius: Card.radius, padding: 18, overflow: 'hidden', backgroundColor: '#F5365C', marginTop: 6, ...Card.shadow },
+    heroCircle: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
+    heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    heroIcon: { width: 50, height: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' },
+    heroTitle: { color: '#FFFFFF', fontSize: 21, fontWeight: '900', letterSpacing: -0.3 },
+    heroSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13.5, marginTop: 1 },
+    codeBox: {
+        flexDirection: 'row', alignItems: 'center', marginTop: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14,
+        backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)',
     },
-    backBtn: {
-        width: 38, height: 38,
-        borderRadius: 12,
-        backgroundColor: T.glass,
-        borderWidth: 1, borderColor: T.glassBorder,
-        justifyContent: 'center', alignItems: 'center',
-    },
-    headerTitle: { fontSize: 22, fontWeight: '800', color: T.white },
-    headerSub: { fontSize: 13, color: T.textSec, marginTop: 2 },
+    codeLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
+    code: { color: '#FFFFFF', fontSize: 26, fontWeight: '900', letterSpacing: 4, marginTop: 2 },
+    copyChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
+    copyText: { color: '#F5365C', fontWeight: '800', fontSize: 13 },
+    heroActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
 
-    // Glass card
-    glassCard: {
-        backgroundColor: T.glass,
-        borderWidth: 1, borderColor: T.glassBorder,
-        borderRadius: 24, marginHorizontal: 20, marginBottom: 16,
-        padding: 18,
-    },
+    // stats
+    statsRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+    statCard: { flex: 1, backgroundColor: Card.bg, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', ...Card.shadow },
+    statIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+    statValue: { color: Card.title, fontSize: 20, fontWeight: '800' },
+    statLabel: { color: Card.muted, fontSize: 11.5, fontWeight: '600', textAlign: 'center', marginTop: 2 },
 
-    // Code card
-    codeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-    codeLabel: { fontSize: 14, fontWeight: '600', color: T.textSec },
-    codeRow: {
-        flexDirection: 'row', alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: T.bgCard,
-        borderRadius: 14,
-        paddingHorizontal: 16, paddingVertical: 14,
-        borderWidth: 1, borderColor: T.glassBorder,
-        marginBottom: 14,
-    },
-    codeText: {
-        fontSize: 20, fontWeight: '800', color: T.green,
-        fontFamily: 'monospace', letterSpacing: 2,
-    },
-    copyBtn: {
-        flexDirection: 'row', alignItems: 'center', gap: 6,
-        backgroundColor: T.greenDim,
-        borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8,
-    },
-    copyBtnText: { fontWeight: '700', color: T.green, fontSize: 13 },
-    shareBtn: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-        backgroundColor: 'rgba(37,211,102,0.1)',
-        borderWidth: 1, borderColor: 'rgba(37,211,102,0.25)',
-        borderRadius: 14, paddingVertical: 14,
-    },
-    shareBtnText: { fontWeight: '700', color: '#25D366', fontSize: 14 },
+    // sections
+    sectionTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', marginTop: 24, marginBottom: 10, paddingHorizontal: 4 },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 24, marginBottom: 10, paddingHorizontal: 4 },
+    countPill: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 9, paddingVertical: 2, borderRadius: 10 },
+    countText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
 
-    // Stats
-    statsGrid: { flexDirection: 'row', marginHorizontal: 20, gap: 10, marginBottom: 16 },
-    statCard: {
-        flex: 1,
-        alignItems: 'center',
-        paddingVertical: 18,
-        paddingHorizontal: 10,
-    },
-    statValue: { fontSize: 22, fontWeight: '800', color: T.white, marginTop: 8 },
-    statLabel: { fontSize: 11, color: T.textMuted, marginTop: 4, fontWeight: '600' },
+    // steps
+    step: { flexDirection: 'row', gap: 14 },
+    stepRail: { alignItems: 'center' },
+    stepIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    stepLine: { flex: 1, width: 2, backgroundColor: Card.divider, marginVertical: 4 },
+    stepBody: { flex: 1, paddingBottom: 18 },
+    stepNum: { color: Card.muted, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
+    stepTitle: { color: Card.title, fontSize: 15, fontWeight: '800', marginTop: 1 },
+    stepDesc: { color: Card.text, fontSize: 13, marginTop: 2, lineHeight: 18 },
 
-    // Section
-    sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-    sectionTitle: { fontSize: 16, fontWeight: '700', color: T.white },
+    // referrals
+    userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
+    divider: { borderBottomWidth: 1, borderBottomColor: Card.divider },
+    userName: { color: Card.title, fontSize: 15, fontWeight: '700' },
+    userMeta: { color: Card.muted, fontSize: 12, marginTop: 1 },
+    dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7 },
+    dayTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#EEF1F6', overflow: 'hidden' },
+    dayFill: { height: '100%', borderRadius: 3 },
+    dayText: { color: Card.text, fontSize: 11.5, fontWeight: '700' },
+    doneTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6, backgroundColor: IconShape.success.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+    doneText: { color: '#1A8F63', fontSize: 11.5, fontWeight: '700' },
+    earned: { color: '#1A8F63', fontSize: 16, fontWeight: '900' },
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 14, marginBottom: 0, padding: 12, borderRadius: 12, backgroundColor: IconShape.danger.bg },
+    errorText: { color: Brand.danger, fontSize: 13, flex: 1, fontWeight: '600' },
+    empty: { alignItems: 'center', padding: 22 },
+    emptyIcon: { width: 60, height: 60, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+    emptyTitle: { color: Card.title, fontSize: 16, fontWeight: '800', marginTop: 12 },
+    emptyText: { color: Card.muted, fontSize: 13, textAlign: 'center', marginTop: 4 },
 
-    // How it works
-    flowRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        marginTop: 8,
-    },
-    flowStep: {
-        alignItems: 'center',
-        width: '30%',
-    },
-    flowIconWrap: {
-        width: 48, height: 48, borderRadius: 24,
-        backgroundColor: T.bgCard,
-        borderWidth: 1, borderColor: T.glassBorder,
-        justifyContent: 'center', alignItems: 'center',
-        marginBottom: 8,
-    },
-    flowTitle: { fontWeight: '700', fontSize: 13, color: T.white, textAlign: 'center' },
-    flowDesc: { fontSize: 11, color: T.textMuted, marginTop: 4, textAlign: 'center' },
-
-    // User list
-    userRow: {
-        flexDirection: 'row', alignItems: 'center',
-        paddingVertical: 14,
-        borderBottomWidth: 1, borderBottomColor: T.divider,
-    },
-    userAvatar: {
-        width: 40, height: 40, borderRadius: 20,
-        backgroundColor: T.greenDim,
-        justifyContent: 'center', alignItems: 'center',
-        marginRight: 12,
-    },
-    userAvatarText: { fontSize: 16, fontWeight: '700', color: T.green },
-    userInfo: { flex: 1 },
-    userName: { fontWeight: '600', fontSize: 14, color: T.white },
-    userUsername: { fontSize: 12, color: T.textSec, marginTop: 2 },
-    joinedDate: { fontSize: 11, color: T.textMuted, marginTop: 4 },
-    earnedBadge: {
-        backgroundColor: T.greenDim,
-        borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6,
-    },
-    earned: { fontWeight: '700', color: T.green, fontSize: 13 },
-
-    // Error & empty
-    errorCard: {
-        flexDirection: 'row', alignItems: 'center', gap: 8,
-        backgroundColor: 'rgba(255,92,92,0.1)', borderRadius: 12,
-        padding: 12, marginBottom: 12,
-        borderWidth: 1, borderColor: T.red + '30',
-    },
-    errorText: { color: T.red, fontSize: 13, fontWeight: '500' },
-    emptyState: { alignItems: 'center', paddingVertical: 30 },
-    emptyText: { color: T.textMuted, marginTop: 8, fontSize: 13 },
-
-    // Leaderboard
-    lbRow: {
-        flexDirection: 'row', alignItems: 'center',
-        paddingVertical: 12,
-        borderBottomWidth: 1, borderBottomColor: T.divider,
-    },
-    rankBadge: {
-        width: 30, height: 30, borderRadius: 8,
-        backgroundColor: T.glassBorder,
-        justifyContent: 'center', alignItems: 'center',
-        marginRight: 12,
-    },
-    rankText: { fontWeight: '800', fontSize: 13, color: T.white },
-    lbName: { flex: 1, fontWeight: '600', color: T.white },
-    lbEarnings: { fontWeight: '700', color: T.green, fontSize: 14 },
+    // leaderboard
+    lbRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+    rank: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    rankText: { color: '#FFFFFF', fontWeight: '900', fontSize: 14 },
+    lbAmount: { color: Card.title, fontSize: 15, fontWeight: '800' },
 });

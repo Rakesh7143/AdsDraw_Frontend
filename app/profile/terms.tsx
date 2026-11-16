@@ -4,31 +4,33 @@ import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SUPPORT_EMAIL, WEBSITE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
 
 // ─── DESIGN TOKENS (reuse your existing ones) ──────────────
 const T = {
-  bg: '#09090B',
-  bgCard: '#111114',
-  glass: 'rgba(255,255,255,0.04)',
-  glassBorder: 'rgba(255,255,255,0.08)',
-  green: '#9BE22D',
-  greenGlow: '#B8FF3D',
-  purple: '#8B5CF6',
+  bg: "#172B4D",
+  bgCard: '#F7FAFC',
+  glass: '#FFFFFF',
+  glassBorder: '#E9ECEF',
+  green: '#2DCE89',
+  greenGlow: '#5BE3A8',
+  purple: '#5E72E4',
   orange: '#F59E0B',
-  red: '#FF5C5C',
-  white: '#FFFFFF',
-  textSec: '#B5B5B5',
-  textMuted: '#707070',
-  divider: 'rgba(255,255,255,0.08)',
+  red: '#F5365C',
+  white: '#172B4D',
+  textSec: '#525F7F',
+  textMuted: '#8898AA',
+  divider: '#EEF1F6',
 };
 
 export default function TermsScreen() {
   return (
+    <AppBackground>
     <View style={styles.container}>
       {/* ─── HEADER ───────────────────────────────────────── */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Feather name="arrow-left" size={22} color={T.white} />
+          <Feather name="arrow-left" size={22} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Terms &amp; Conditions</Text>
         <View style={{ width: 38 }} />
@@ -41,13 +43,13 @@ export default function TermsScreen() {
       >
         {/* ─── BRAND / META ──────────────────────────────── */}
         <View style={styles.brandBox}>
-          <Text style={styles.brand}>Rozona</Text>
+          <Text style={styles.brand}>Roz Pick</Text>
           <Text style={styles.meta}>Effective Date: July 27, 2026  •  Version 1.0</Text>
         </View>
 
         {/* ─── INTRO ──────────────────────────────────────── */}
         <Text style={styles.intro}>
-          These Terms &amp; Conditions ("Terms") govern your access to and use of the Rozona mobile application and related services (the "Service"), operated under the domain adsdraw.in. By creating an account or using the Service, you agree to be bound by these Terms. If you do not agree, please do not use the Service.
+          These Terms &amp; Conditions ("Terms") govern your access to and use of the Roz Pick mobile application and related services (the "Service"), operated under the domain adsdraw.in. By creating an account or using the Service, you agree to be bound by these Terms. If you do not agree, please do not use the Service.
         </Text>
 
         {/* ─── TABLE OF CONTENTS ─────────────────────────── */}
@@ -65,7 +67,7 @@ export default function TermsScreen() {
         {/* ─── SECTIONS ───────────────────────────────────── */}
         <Section number="1" title="Eligibility">
           <Text style={styles.bodyText}>
-            You must be at least 18 years of age and legally capable of entering into a binding agreement under the laws of your jurisdiction to use the Service. By using Rozona, you represent and warrant that you meet these requirements. We reserve the right to request proof of age or identity at any time and to suspend or terminate accounts that do not meet this requirement.
+            You must be at least 18 years of age and legally capable of entering into a binding agreement under the laws of your jurisdiction to use the Service. By using Roz Pick, you represent and warrant that you meet these requirements. We reserve the right to request proof of age or identity at any time and to suspend or terminate accounts that do not meet this requirement.
           </Text>
         </Section>
 
@@ -80,7 +82,7 @@ export default function TermsScreen() {
 
         <Section number="3" title="How the Service Works">
           <Text style={styles.bodyText}>
-            Rozona allows registered users to view rewarded advertisements in exchange for the opportunity to select a daily number. Each day, a winning number is determined and announced. Users whose selected number matches the announced winning number may receive a monetary reward credited to their in-app wallet, subject to the terms of this Agreement.
+            Roz Pick allows registered users to view rewarded advertisements in exchange for the opportunity to select a daily number. Each day, a winning number is determined and announced. Users whose selected number matches the announced winning number may receive a monetary reward credited to their in-app wallet, subject to the terms of this Agreement.
           </Text>
           <View style={styles.callout}>
             <Text style={styles.calloutText}>
@@ -106,7 +108,7 @@ export default function TermsScreen() {
 
         <Section number="5" title="Referral Program">
           <Text style={styles.bodyText}>
-            Rozona may offer bonuses for referring new users, subject to the terms displayed within the Service at the time of referral. We reserve the right to modify, suspend, or discontinue the referral program, or to void referral bonuses obtained through fraudulent means (including self-referral, fake accounts, or automated signups), at our sole discretion.
+            Roz Pick may offer bonuses for referring new users, subject to the terms displayed within the Service at the time of referral. We reserve the right to modify, suspend, or discontinue the referral program, or to void referral bonuses obtained through fraudulent means (including self-referral, fake accounts, or automated signups), at our sole discretion.
           </Text>
         </Section>
 
@@ -132,7 +134,7 @@ export default function TermsScreen() {
 
         <Section number="8" title="Intellectual Property">
           <Text style={styles.bodyText}>
-            The Service, including its name, logo, design, and underlying software, is the property of Rozona and its licensors. You may not copy, modify, distribute, or create derivative works based on the Service without our prior written consent.
+            The Service, including its name, logo, design, and underlying software, is the property of Roz Pick and its licensors. You may not copy, modify, distribute, or create derivative works based on the Service without our prior written consent.
           </Text>
         </Section>
 
@@ -146,7 +148,7 @@ export default function TermsScreen() {
 
         <Section number="10" title="Limitation of Liability">
           <Text style={styles.bodyText}>
-            To the maximum extent permitted by applicable law, Rozona and its officers, employees, and affiliates shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of profits, revenue, data, or goodwill, arising out of or in connection with your use of the Service, even if advised of the possibility of such damages. Our total liability for any claim arising from these Terms or the Service shall not exceed the amount, if any, actually credited to your wallet and unpaid at the time the claim arose.
+            To the maximum extent permitted by applicable law, Roz Pick and its officers, employees, and affiliates shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of profits, revenue, data, or goodwill, arising out of or in connection with your use of the Service, even if advised of the possibility of such damages. Our total liability for any claim arising from these Terms or the Service shall not exceed the amount, if any, actually credited to your wallet and unpaid at the time the claim arose.
           </Text>
         </Section>
 
@@ -184,9 +186,10 @@ export default function TermsScreen() {
           </View>
         </Section>
 
-        <Text style={styles.footer}>© 2026 Rozona. All rights reserved.</Text>
+        <Text style={styles.footer}>© 2026 Roz Pick. All rights reserved.</Text>
       </ScrollView>
     </View>
+    </AppBackground>
   );
 }
 
@@ -263,7 +266,7 @@ const tocItems = [
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: T.bg,
+    backgroundColor: "transparent",
   },
   header: {
     flexDirection: 'row',
@@ -272,24 +275,24 @@ const styles = StyleSheet.create({
     paddingTop: 52,
     paddingBottom: 16,
     paddingHorizontal: 20,
-    backgroundColor: T.bgCard,
+    backgroundColor: 'transparent',
     borderBottomWidth: 1,
-    borderBottomColor: T.divider,
+    borderBottomColor: 'rgba(255,255,255,0.12)',
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: T.glass,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
-    borderColor: T.glassBorder,
+    borderColor: 'rgba(255,255,255,0.28)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: T.white,
+    color: '#FFFFFF',
     flex: 1,
     textAlign: 'center',
   },
@@ -297,9 +300,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 14,
+    marginTop: 14,
+    marginBottom: 40,
+    borderRadius: 18,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 60,
+    paddingTop: 24,
+    paddingBottom: 32,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
   },
   brandBox: {
     marginBottom: 24,
@@ -323,7 +332,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   tocCard: {
-    backgroundColor: T.glass,
+    backgroundColor: T.bgCard,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 16,
@@ -402,6 +411,7 @@ const styles = StyleSheet.create({
   },
   tableRowEven: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
   },
   tableCell: {
     fontSize: 14,
@@ -466,6 +476,7 @@ const styles = StyleSheet.create({
   },
   contactCard: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 16,

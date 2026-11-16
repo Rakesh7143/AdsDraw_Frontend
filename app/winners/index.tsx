@@ -18,26 +18,28 @@ import {
 import ApiService from '../../utils/api';
 
 import { BASE_URL } from '@/constants/config';
+import AppBackground from '@/components/ui/AppBackground';
+import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {
-  bg: '#09090B',
-  bgCard: '#111114',
-  glass: 'rgba(255,255,255,0.04)',
-  glassBorder: 'rgba(255,255,255,0.08)',
-  green: '#9BE22D',
-  greenGlow: '#B8FF3D',
-  greenDim: 'rgba(155,226,45,0.15)',
-  purple: '#8B5CF6',
+  bg: "#172B4D",
+  bgCard: '#F7FAFC',
+  glass: '#FFFFFF',
+  glassBorder: '#E9ECEF',
+  green: '#2DCE89',
+  greenGlow: '#5BE3A8',
+  greenDim: 'rgba(45,206,137,0.15)',
+  purple: '#5E72E4',
   purpleDim: 'rgba(139,92,246,0.15)',
   blue: '#3B82F6',
-  gold: '#F5C451',
+  gold: '#F5A524',
   goldDim: 'rgba(245,196,81,0.15)',
-  red: '#FF5C5C',
-  white: '#FFFFFF',
-  textSec: '#B5B5B5',
-  textMuted: '#707070',
-  divider: 'rgba(255,255,255,0.08)',
+  red: '#F5365C',
+  white: '#172B4D',
+  textSec: '#525F7F',
+  textMuted: '#8898AA',
+  divider: '#EEF1F6',
 };
 
 export default function WinnersScreen() {
@@ -95,7 +97,7 @@ export default function WinnersScreen() {
     setLoading(true);
     try {
       const dateStr = formatDate(date);
-      const res = await ApiService.get(`/api/winners/by-date/?date=${dateStr}`);
+      const res = await ApiService.get(`/api/winners/day/?date=${dateStr}`);
       const json = await res.json();
       if (json.success) {
         setData(json);
@@ -149,6 +151,7 @@ export default function WinnersScreen() {
   }
 
   return (
+    <AppBackground>
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -160,7 +163,7 @@ export default function WinnersScreen() {
         {/* ── HEADER ───────────────────────────────────── */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Feather name="arrow-left" size={22} color={T.white} />
+            <Feather name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTextWrap}>
             <Text style={styles.headerTitle}>Daily Winners</Text>
@@ -216,20 +219,51 @@ export default function WinnersScreen() {
                   <View style={styles.prizeDivider} />
                   <View style={styles.prizeItem}>
                     <Feather name="users" size={18} color={T.green} />
-                    <Text style={styles.prizeValue}>{data.total_winners}</Text>
-                    <Text style={styles.prizeLabel}>Winners</Text>
+                    <Text style={styles.prizeValue}>{data.totals?.real_winners ?? 0}</Text>
+                    <Text style={styles.prizeLabel}>Real winners</Text>
+                  </View>
+                  <View style={styles.prizeDivider} />
+                  <View style={styles.prizeItem}>
+                    <Feather name="check-circle" size={18} color={T.green} />
+                    <Text style={styles.prizeValue}>
+                      ₹{Number(data.totals?.paid_to_players || 0).toFixed(2)}
+                    </Text>
+                    <Text style={styles.prizeLabel}>Paid to players</Text>
                   </View>
                 </View>
+                {data.method ? <Text style={styles.methodText}>{data.method}</Text> : null}
               </LinearGradient>
             </View>
 
             {/* Winners List */}
             <Text style={styles.sectionTitle}>Winners</Text>
-            {data.winners?.map((winner: any, idx: number) => (
+            {!data.totals?.real_winners ? (
+              <View style={styles.noWinnerCard}>
+                <View style={styles.noWinnerIcon}>
+                  <MaterialCommunityIcons name="account-search-outline" size={28} color="#5E72E4" />
+                </View>
+                <Text style={styles.noWinnerTitle}>No winners this time</Text>
+                <Text style={styles.noWinnerText}>
+                  Nobody picked #{data.winning_number}, so no prize was won on this day. Pick tomorrow before the draw closes — your number could be next!
+                </Text>
+              </View>
+            ) : null}
+            {/* {data.totals?.generated_entries ? (
+              <View style={styles.genNote}>
+                <Feather name="info" size={14} color={T.textSec} />
+                <Text style={styles.genNoteText}>
+                  Entries marked “Dummy” are not real players and receive no money. Only real players are paid.
+                </Text>
+              </View>
+            ) : null} */}
+            {data.winners?.map((winner: any) => {
+              const generated = winner.kind === 'generated';
+              return (
               <Animated.View
-                key={winner.id}
+                key={winner.key}
                 style={[
                   styles.winnerCard,
+                  generated && styles.winnerCardGenerated,
                   {
                     opacity: fadeAnim,
                     transform: [
@@ -245,38 +279,43 @@ export default function WinnersScreen() {
               >
                 <View style={styles.winnerAvatar}>
                   <LinearGradient
-                    colors={[T.purple, T.blue]}
+                    colors={generated ? ['#ADB5BD', '#8898AA'] : [T.purple, T.blue]}
                     style={styles.avatarGradient}
                   >
                     <Text style={styles.avatarText}>
-                      {winner.user_initials}
+                      {winner.initials}
                     </Text>
                   </LinearGradient>
-                  {winner.credited && (
+                  {!generated && winner.credited && (
                     <View style={styles.creditedDot} />
                   )}
                 </View>
 
                 <View style={styles.winnerInfo}>
-                  <Text style={styles.winnerName}>{winner.user_name}</Text>
-                  <Text style={styles.winnerDetail}>
-                    Winning #{winner.winning_number} • ₹{winner.prize_amount}
+                  <Text style={[styles.winnerName, generated && { color: T.textSec }]} numberOfLines={1}>
+                    {winner.name}
+                  </Text>
+                  <Text style={styles.winnerDetail} numberOfLines={1}>
+                    {generated
+                      ? `#${data.winning_number} • ₹${Number(winner.prize_amount).toFixed(2)} `
+                      : `#${data.winning_number} • ₹${Number(winner.prize_amount).toFixed(2)}${winner.credited ? ' credited' : ''}`}
                   </Text>
                 </View>
 
                 <View style={[
                   styles.statusBadge,
-                  winner.credited ? styles.statusCredited : styles.statusPending,
+                  generated ? styles.statusGenerated : winner.is_you ? styles.statusYou : styles.statusCredited,
                 ]}>
                   <Text style={[
                     styles.statusText,
-                    winner.credited ? { color: T.green } : { color: T.gold },
+                    { color: generated ? T.textSec : winner.is_you ? T.purple : T.green },
                   ]}>
-                    {'Credited'}
+                    {generated ? 'Dummy' : winner.is_you ? 'You' : 'Real player'}
                   </Text>
                 </View>
               </Animated.View>
-            ))}
+              );
+            })}
           </>
         ) : (
           /* ── EMPTY STATE ── */
@@ -292,15 +331,16 @@ export default function WinnersScreen() {
         )}
       </Animated.View>
     </ScrollView>
+    </AppBackground>
   );
 }
 
 // ─── STYLES ────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: T.bg },
-  content: { paddingBottom: 60 },
+  container: { flex: 1, backgroundColor: "transparent" },
+  content: { paddingBottom: TAB_BAR_SPACE },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { marginTop: 12, color: T.textMuted, fontSize: 14 },
+  loadingText: { marginTop: 12, color: 'rgba(255,255,255,0.8)', fontSize: 14 },
 
   /* Header */
   header: {
@@ -310,26 +350,27 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 24,
     borderBottomWidth: 1,
-    borderBottomColor: T.divider,
+    borderBottomColor: 'rgba(255,255,255,0.12)',
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: T.glass,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1,
-    borderColor: T.glassBorder,
+    borderColor: 'rgba(255,255,255,0.28)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
   },
   headerTextWrap: { flex: 1 },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: T.white },
-  headerSub: { fontSize: 13, color: T.textSec, marginTop: 4 },
+  headerTitle: { fontSize: 24, fontWeight: '800', color: '#FFFFFF' },
+  headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 4 },
 
   /* Glass Card */
   glassCard: {
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 24,
@@ -374,6 +415,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: T.gold + '30',
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     marginBottom: 28,
   },
   heroGlow: { padding: 24, alignItems: 'center' },
@@ -407,13 +449,13 @@ const styles = StyleSheet.create({
   prizeItem: { alignItems: 'center', flex: 1 },
   prizeValue: { fontSize: 18, fontWeight: '800', color: T.white, marginTop: 6 },
   prizeLabel: { fontSize: 11, color: T.textMuted, marginTop: 4, fontWeight: '600' },
-  prizeDivider: { width: 1, height: 30, backgroundColor: T.divider, marginHorizontal: 20 },
+  prizeDivider: { width: 1, height: 30, backgroundColor: T.divider, marginHorizontal: 8 },
 
   /* Section Title */
   sectionTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: T.white,
+    color: '#FFFFFF',
     marginLeft: 20,
     marginBottom: 16,
   },
@@ -423,6 +465,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     borderRadius: 20,
@@ -441,7 +484,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: T.white, fontWeight: '700', fontSize: 16 },
+  avatarText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
   creditedDot: {
     position: 'absolute',
     bottom: 0,
@@ -470,7 +513,13 @@ const styles = StyleSheet.create({
     backgroundColor: T.goldDim,
     borderColor: T.gold + '40',
   },
+  statusGenerated: { backgroundColor: '#F1F3F5', borderColor: '#DEE2E6' },
+  statusYou: { backgroundColor: 'rgba(94,114,228,0.12)', borderColor: T.purple + '40' },
+  winnerCardGenerated: { backgroundColor: '#F7F8FA' },
   statusText: { fontWeight: '700', fontSize: 12 },
+  methodText: { marginTop: 12, fontSize: 12, color: T.textMuted, fontWeight: '600' },
+  genNote: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginHorizontal: 20, marginBottom: 12, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.92)' },
+  genNoteText: { flex: 1, fontSize: 12.5, color: T.textSec, lineHeight: 17 },
 
   /* Empty State */
   emptyState: { alignItems: 'center', marginTop: 40, paddingHorizontal: 40 },
@@ -479,12 +528,17 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     backgroundColor: T.glass,
+    shadowColor: '#32325D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8,
     borderWidth: 1,
     borderColor: T.glassBorder,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
   },
+  noWinnerCard: { marginHorizontal: 20, marginBottom: 16, padding: 20, borderRadius: 18, alignItems: "center", backgroundColor: "#FFFFFF", shadowColor: "#32325D", shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8 },
+  noWinnerIcon: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(94,114,228,0.12)" },
+  noWinnerTitle: { color: "#172B4D", fontSize: 17, fontWeight: "900", marginTop: 12 },
+  noWinnerText: { color: "#525F7F", fontSize: 13.5, textAlign: "center", lineHeight: 19, marginTop: 6 },
   emptyTitle: {
     fontSize: 20,
     fontWeight: '800',
