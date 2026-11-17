@@ -36,26 +36,28 @@ export const ADMOB_REWARDED_ID =
  *  Must be a separate interstitial unit from AdMob; a rewarded unit ID will not work here. */
 export const ADMOB_INTERSTITIAL_ID = process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID || '';
 
-/** Master switch for the timed interstitial. Set EXPO_PUBLIC_AUTO_ADS_ENABLED=false to turn it off. */
+/** Local kill switch for the timed interstitial. Set EXPO_PUBLIC_AUTO_ADS_ENABLED=false to turn it off
+ *  in this build whatever the admin setting says. Otherwise the admin console controls it. */
 export const AUTO_ADS_ENABLED = process.env.EXPO_PUBLIC_AUTO_ADS_ENABLED !== 'false';
 
-/** Fallback when the .env value is missing or invalid: 1 hour. */
+/** Fallback gap when the .env value is missing or invalid: 1 hour. */
 const DEFAULT_AUTO_AD_INTERVAL_MIN = 60;
 /** Dev builds can go as low as 30 seconds for testing. */
 const MIN_DEV_AUTO_AD_INTERVAL_MIN = 0.5;
 /** Release builds never go below this, so a leftover test value (e.g. 2) can't ship
- *  and spam real users with ads (an AdMob policy risk). */
-const MIN_RELEASE_AUTO_AD_INTERVAL_MIN = 15;
+ *  and spam real users with ads (an AdMob policy risk). The server enforces the same floor. */
+export const MIN_AUTO_AD_INTERVAL_MIN = __DEV__ ? MIN_DEV_AUTO_AD_INTERVAL_MIN : 15;
 
 const parsedAutoAdMinutes = parseFloat(process.env.EXPO_PUBLIC_AUTO_AD_INTERVAL_MINUTES ?? '');
-const autoAdMinutes =
-  Number.isFinite(parsedAutoAdMinutes) && parsedAutoAdMinutes > 0
-    ? parsedAutoAdMinutes
-    : DEFAULT_AUTO_AD_INTERVAL_MIN;
+const envAutoAdMinutes = Number.isFinite(parsedAutoAdMinutes) && parsedAutoAdMinutes > 0 ? parsedAutoAdMinutes : null;
 
-/** Minimum gap between two ads, in minutes (decimals allowed, e.g. 1.5). */
-export const AUTO_AD_INTERVAL_MINUTES = Math.max(
-  __DEV__ ? MIN_DEV_AUTO_AD_INTERVAL_MIN : MIN_RELEASE_AUTO_AD_INTERVAL_MIN,
-  autoAdMinutes
-);
-export const AUTO_AD_INTERVAL_MS = Math.round(AUTO_AD_INTERVAL_MINUTES * 60_000);
+/**
+ * Gap used until the admin's value arrives from /api/app-config/ (and when the app has
+ * never reached the server). The admin console's "Minutes between auto ads" replaces it.
+ */
+export const AUTO_AD_INTERVAL_MINUTES = Math.max(MIN_AUTO_AD_INTERVAL_MIN, envAutoAdMinutes ?? DEFAULT_AUTO_AD_INTERVAL_MIN);
+
+/** Dev builds only: a .env interval wins over the admin value, for quick testing (e.g. 2 minutes).
+ *  Remove EXPO_PUBLIC_AUTO_AD_INTERVAL_MINUTES from .env to test the admin setting in a dev build. */
+export const DEV_AUTO_AD_INTERVAL_OVERRIDE_MIN =
+  __DEV__ && envAutoAdMinutes !== null ? Math.max(MIN_DEV_AUTO_AD_INTERVAL_MIN, envAutoAdMinutes) : null;

@@ -172,7 +172,7 @@ export default function UserFormSheet({ visible, onClose, api, user, onSaved }: 
   );
 }
 
-function Field({ label, icon, error, style, ...input }: TextInputProps & { label: string; icon?: string; error?: string; style?: any }) {
+export function Field({ label, icon, error, style, ...input }: TextInputProps & { label: string; icon?: string; error?: string; style?: any }) {
   const [focus, setFocus] = useState(false);
   return (
     <View style={[{ marginBottom: 12 }, style]}>

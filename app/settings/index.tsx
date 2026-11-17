@@ -12,11 +12,12 @@ import ScreenHeader from '@/components/ui/ScreenHeader';
 import { SettingsRow, SettingsSection } from '@/components/ui/SettingsList';
 import { Card } from '@/constants/brand';
 import ApiService from '@/utils/api';
-import { appVersion, AppConfig, getAppConfig } from '@/utils/appConfig';
+import { AppConfig, getAppConfig, useAppVersion } from '@/utils/appConfig';
 import AuthService from '@/utils/auth';
 import { resetStackTo } from '@/utils/consoleMode';
 import TokenStorage from '@/utils/token';
 import { TimeFormat, useTimeFormat } from '@/utils/timeFormat';
+import { changedPreferences, resetUserPreferences } from '@/utils/userPrefs';
 import { IconShape } from '@/constants/brand';
 
 export default function SettingsScreen() {
@@ -25,6 +26,7 @@ export default function SettingsScreen() {
   const [lockOn, setLockOn] = useState(false);
   const [busy, setBusy] = useState<'' | 'export' | 'logoutall'>('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const version = useAppVersion();
 
   useEffect(() => {
     getAppConfig().then(setCfg);
@@ -77,6 +79,27 @@ export default function SettingsScreen() {
 
   const support = cfg?.support?.email || 'support@adsdraw.in';
 
+  const resetSettings = async () => {
+    const changed = await changedPreferences();
+    Alert.alert(
+      'Reset settings',
+      (changed.length ? `These go back to default: ${changed.join(', ')}.` : 'Your settings are already on default.') +
+        '\n\nYour account, wallet, picks and game progress are not affected.',
+      changed.length
+        ? [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Reset', style: 'destructive', onPress: async () => {
+                await resetUserPreferences();
+                setLockOn(false);
+                Alert.alert('Done', 'Settings are back to default.');
+              },
+            },
+          ]
+        : [{ text: 'OK' }]
+    );
+  };
+
   return (
     <AppBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
@@ -112,8 +135,13 @@ export default function SettingsScreen() {
             <SettingsRow icon="mail-outline" tone="primary" label="Contact support" hint={cfg?.support?.hours} value={support} onPress={() => Linking.openURL(`mailto:${support}?subject=Roz%20Pick%20support`)} />
             <SettingsRow icon="document-text-outline" tone="default" label="Terms & Conditions" onPress={() => router.push('/profile/terms')} />
             <SettingsRow icon="heart-outline" tone="danger" label="Play responsibly" hint="Set limits and take breaks" onPress={() => router.push('/settings/fair-play')} />
-            <SettingsRow icon="information-circle-outline" tone="info" label="About Roz Pick" value={`v${appVersion}`} onPress={() => router.push('/settings/about')} last />
+            <SettingsRow icon="information-circle-outline" tone="info" label="About Roz Pick" value={`v${version}`} onPress={() => router.push('/settings/about')} last />
           </SettingsSection>
+
+          <SettingsSection title="Reset" footer="Puts clock format, app lock, game sound, graphics and map choices back to default on this phone.">
+            <SettingsRow icon="refresh-outline" label="Reset settings" hint="Back to default settings" danger onPress={resetSettings} last />
+          </SettingsSection>
+          <Text style={styles.versionFoot}>Roz Pick · Version {version}</Text>
         </View>
       </ScrollView>
 
@@ -208,6 +236,7 @@ function DeleteAccountModal({ visible, onClose }: { visible: boolean; onClose: (
 }
 
 const styles = StyleSheet.create({
+  versionFoot: { textAlign: 'center', color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '700', marginTop: 4, marginBottom: 8 },
   body: { paddingHorizontal: 18, width: '100%', maxWidth: 560, alignSelf: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(15,30,61,0.65)', justifyContent: 'center', padding: 20 },
   dialog: { backgroundColor: Card.bg, borderRadius: 20, padding: 22 },

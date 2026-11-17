@@ -41,7 +41,8 @@ export default function Sheet({ visible, onClose, title, subtitle, children, foo
             </View>
           )}
           <ScrollView
-            style={{ flex: 1 }}
+            // tall: fill the fixed-height sheet · short: size to the content (flex: 1 would collapse it to 0)
+            style={tall ? { flex: 1 } : { flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={[{ padding: 18, paddingBottom: footer ? 18 : insets.bottom + 24 }, contentStyle]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}

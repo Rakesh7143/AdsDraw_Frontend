@@ -1,10 +1,17 @@
 // utils/autoInterstitial.ts — timed interstitial ads ("auto ads").
 //
 // Rules:
+//  0. The admin console controls auto ads (Admin › Settings › Auto ads): on/off, minutes
+//     between ads, max ads per user per day, and a wait after the app opens. The app reads
+//     them from /api/app-config/ at launch, on every return to the app and every few minutes,
+//     and keeps the last values in AsyncStorage for offline launches. Until the first answer,
+//     EXPO_PUBLIC_AUTO_AD_INTERVAL_MINUTES (default 60) is used. Release builds never go
+//     below 15 minutes; dev builds let a .env interval override the admin value.
 //  1. The time of the last ad is saved in AsyncStorage (`lastAdShownTime`), so the gap
-//     survives closing and reopening the app.
+//     survives closing and reopening the app. Today's count is saved too (`autoAdDaily`).
 //  2. On launch and on every return from background, an ad is shown if the interval
-//     (EXPO_PUBLIC_AUTO_AD_INTERVAL_MINUTES, default 60) has passed, or none was ever shown.
+//     has passed (or none was ever shown), the daily limit isn't reached and the
+//     after-open wait is over.
 //  3. While the app is open, a timer re-checks regularly (every minute at most).
 //  4. Never during a game: blocked routes (splash, auth, admin, number pick), the spin
 //     wheel, the rewarded-ad flow, or the app-lock screen. It waits and shows once the
@@ -24,17 +31,22 @@ import mobileAds, { AdEventType, InterstitialAd, TestIds } from 'react-native-go
 import {
   ADMOB_INTERSTITIAL_ID,
   AUTO_AD_INTERVAL_MINUTES,
-  AUTO_AD_INTERVAL_MS,
   AUTO_ADS_ENABLED,
+  DEV_AUTO_AD_INTERVAL_OVERRIDE_MIN,
+  MIN_AUTO_AD_INTERVAL_MIN,
 } from '@/constants/config';
+import { getAppConfig, type AppConfig } from '@/utils/appConfig';
 
 const STORAGE_KEY = 'lastAdShownTime';
+const DAILY_KEY = 'autoAdDaily';
+const CONFIG_KEY = 'autoAdConfig';
 
 const AD_UNIT_ID = __DEV__ ? TestIds.INTERSTITIAL : ADMOB_INTERSTITIAL_ID;
-const ENABLED = AUTO_ADS_ENABLED && Platform.OS !== 'web' && !!AD_UNIT_ID;
+/** Whether this build can show auto ads at all (platform, ad unit, local kill switch). */
+const BUILD_ENABLED = AUTO_ADS_ENABLED && Platform.OS !== 'web' && !!AD_UNIT_ID;
 
-/** How often the open-app timer checks. 1 minute, or faster when testing short intervals. */
-const TICK_MS = Math.min(60_000, Math.max(10_000, Math.round(AUTO_AD_INTERVAL_MS / 4)));
+/** How often to re-read the admin settings while the app is open. */
+const CONFIG_REFRESH_MS = 5 * 60_000;
 /** Short pause after resume, route change or unblock so screen transitions finish first. */
 const SETTLE_MS = 1500;
 /** Load retry back-off: 30s, 1m, 2m, then every 5m. */
@@ -70,6 +82,110 @@ let appActive = AppState.currentState === 'active';
 let lastShown: number | null | undefined;
 let route = '';
 const blocks = new Set<string>();
+/** When the app last came to the foreground (for the admin's "wait after app opens"). */
+let activeSince = Date.now();
+
+// ─── Admin-controlled settings ──────────────────────────────────────────────────
+type AutoAdSettings = { enabled: boolean; intervalMin: number; maxPerDay: number; openDelaySec: number };
+let rc: AutoAdSettings = { enabled: true, intervalMin: AUTO_AD_INTERVAL_MINUTES, maxPerDay: 0, openDelaySec: 0 };
+let configFetchedAt = 0;
+let configLoading: Promise<void> | null = null;
+
+const intervalMs = () => Math.round(Math.max(MIN_AUTO_AD_INTERVAL_MIN, DEV_AUTO_AD_INTERVAL_OVERRIDE_MIN ?? rc.intervalMin) * 60_000);
+/** Timer period: 1 minute, or faster when testing short intervals. */
+const tickMs = () => Math.min(60_000, Math.max(10_000, Math.round(intervalMs() / 4)));
+const isOn = () => BUILD_ENABLED && rc.enabled;
+
+const num = (v: unknown, lo: number, hi: number, fallback: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+};
+
+/** Apply settings from the server (or the stored copy). Returns true if anything changed. */
+function applySettings(ads: AppConfig['ads'] | AutoAdSettings | undefined | null): boolean {
+  if (!ads) return false;
+  const a: any = ads;
+  const next: AutoAdSettings = {
+    enabled: (a.auto_enabled ?? a.enabled) !== false,
+    intervalMin: num(a.interval_minutes ?? a.intervalMin, MIN_AUTO_AD_INTERVAL_MIN, 24 * 60, rc.intervalMin),
+    maxPerDay: Math.round(num(a.max_per_day ?? a.maxPerDay, 0, 1000, rc.maxPerDay)),
+    openDelaySec: num(a.open_delay_seconds ?? a.openDelaySec, 0, 3600, rc.openDelaySec),
+  };
+  const changed = JSON.stringify(next) !== JSON.stringify(rc);
+  if (!changed) return false;
+  const wasOn = isOn();
+  const oldTick = tickMs();
+  rc = next;
+  log(`settings: ${rc.enabled ? 'on' : 'off'}, every ${intervalMs() / 60_000} min` +
+    `${DEV_AUTO_AD_INTERVAL_OVERRIDE_MIN != null ? ' (dev .env override)' : ''}, ` +
+    `max ${rc.maxPerDay || 'unlimited'}/day, wait ${rc.openDelaySec}s after open`);
+  if (started && tickTimer && tickMs() !== oldTick) {
+    stopTick();
+    startTick();
+  }
+  if (started && !wasOn && isOn()) {
+    load();
+    scheduleCheck('auto ads turned on');
+  }
+  return true;
+}
+
+async function loadStoredSettings() {
+  try {
+    const raw = await AsyncStorage.getItem(CONFIG_KEY);
+    if (raw && !configFetchedAt) applySettings(JSON.parse(raw));
+  } catch {}
+}
+
+/** Fetch the admin settings (at most every CONFIG_REFRESH_MS unless forced). Never throws. */
+function refreshSettings(force = false): Promise<void> {
+  if (!BUILD_ENABLED) return Promise.resolve();
+  if (!force && Date.now() - configFetchedAt < CONFIG_REFRESH_MS) return Promise.resolve();
+  if (configLoading) return configLoading;
+  configLoading = (async () => {
+    try {
+      const cfg = await getAppConfig(true);
+      if (cfg?.ads) {
+        configFetchedAt = Date.now();
+        applySettings(cfg.ads);
+        AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(rc)).catch(() => {});
+      }
+    } catch {
+      // keep the current values
+    } finally {
+      configLoading = null;
+    }
+  })();
+  return configLoading;
+}
+
+// ─── Per-day count (for "max auto ads per day") ─────────────────────────────────
+const localDay = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+let daily: { day: string; count: number } | null = null;
+
+async function todayCount(): Promise<number> {
+  const day = localDay();
+  if (!daily) {
+    try {
+      const raw = await AsyncStorage.getItem(DAILY_KEY);
+      daily = raw ? JSON.parse(raw) : null;
+    } catch {
+      daily = null;
+    }
+  }
+  if (!daily || daily.day !== day || !Number.isFinite(daily.count)) daily = { day, count: 0 };
+  return daily.count;
+}
+
+async function setTodayCount(count: number) {
+  daily = { day: localDay(), count: Math.max(0, count) };
+  try {
+    await AsyncStorage.setItem(DAILY_KEY, JSON.stringify(daily));
+  } catch {}
+}
 
 // ─── SDK init (shared with the rewarded ads on the dashboard) ──────────────────────
 let initPromise: Promise<unknown> | null = null;
@@ -118,9 +234,9 @@ async function msUntilDue(): Promise<number> {
   if (last > now) {
     // Device clock went backwards: restart the gap from now instead of blocking for days.
     await setLastShown(now);
-    return AUTO_AD_INTERVAL_MS;
+    return intervalMs();
   }
-  return Math.max(0, last + AUTO_AD_INTERVAL_MS - now);
+  return Math.max(0, last + intervalMs() - now);
 }
 
 /**
@@ -143,9 +259,14 @@ function isBlockedRoute(path: string) {
   return BLOCKED_ROUTE_PREFIXES.some((p) => path === p || path.startsWith(p + '/'));
 }
 
+/** ms left of the admin's "wait after app opens" (0 = over). */
+const openWaitLeft = () => Math.max(0, activeSince + rc.openDelaySec * 1000 - Date.now());
+
 function blockReason(): string | null {
+  if (!isOn()) return 'auto ads are switched off';
   if (!appActive) return 'app not in foreground';
   if (showing) return 'an ad is already showing';
+  if (openWaitLeft() > 0) return `app just opened (${Math.ceil(openWaitLeft() / 1000)}s left)`;
   if (blocks.size) return `blocked by ${[...blocks].join(', ')}`;
   if (isBlockedRoute(route)) return `blocked route "${route || '(none)'}"`;
   return null;
@@ -202,7 +323,7 @@ function scheduleRetry() {
 }
 
 function load() {
-  if (!ENABLED || !started || !sdkReady || loaded || loading || showing) return;
+  if (!isOn() || !started || !sdkReady || loaded || loading || showing) return;
   if (retryTimer) {
     clearTimeout(retryTimer);
     retryTimer = null;
@@ -246,7 +367,7 @@ function load() {
 
 // ─── Checking / showing ─────────────────────────────────────────────────────────
 function scheduleCheck(reason: string, delay = SETTLE_MS) {
-  if (!ENABLED || !started) return;
+  if (!isOn() || !started) return;
   if (settleTimer) clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
     settleTimer = null;
@@ -255,7 +376,7 @@ function scheduleCheck(reason: string, delay = SETTLE_MS) {
 }
 
 async function check(reason: string) {
-  if (!ENABLED || !started || checking || showing) return;
+  if (!isOn() || !started || checking || showing) return;
   checking = true;
   try {
     const wait = await msUntilDue();
@@ -263,9 +384,16 @@ async function check(reason: string) {
       log(`${reason}: next ad allowed in ${Math.ceil(wait / 1000)}s`);
       return;
     }
+    const shownToday = await todayCount();
+    if (rc.maxPerDay > 0 && shownToday >= rc.maxPerDay) {
+      log(`${reason}: daily limit reached (${shownToday}/${rc.maxPerDay})`);
+      return;
+    }
     const blocked = blockReason();
     if (blocked) {
       log(`${reason}: ad is due but waiting (${blocked})`);
+      const left = openWaitLeft();
+      if (left > 0 && isOn() && appActive) scheduleCheck('after-open wait over', left + 250);
       return;
     }
     if (!loaded || !ad) {
@@ -284,19 +412,22 @@ async function check(reason: string) {
     // reopening it still won't show a second ad.
     const previous = lastShown ?? null;
     await setLastShown(Date.now());
+    await setTodayCount(shownToday + 1);
     if (blockReason()) {
       // something blocked us while saving; undo and wait for the next chance
       await setLastShown(previous);
+      await setTodayCount(shownToday);
       return;
     }
     showing = true;
-    log(`${reason}: showing interstitial`);
+    log(`${reason}: showing interstitial (${shownToday + 1}${rc.maxPerDay ? `/${rc.maxPerDay}` : ''} today)`);
     try {
       await ad.show();
     } catch (e) {
       log('show failed', e);
       showing = false;
       await setLastShown(previous); // nothing was seen, so don't use up the interval
+      await setTodayCount(shownToday);
       releaseAd();
       load();
     }
@@ -310,7 +441,10 @@ async function check(reason: string) {
 // ─── Lifecycle ──────────────────────────────────────────────────────────────────
 function startTick() {
   if (tickTimer) return;
-  tickTimer = setInterval(() => check('timer'), TICK_MS);
+  tickTimer = setInterval(() => {
+    refreshSettings(); // throttled; picks up admin changes while the app stays open
+    check('timer');
+  }, tickMs());
 }
 
 function stopTick() {
@@ -322,9 +456,11 @@ function onAppStateChange(state: AppStateStatus) {
   const wasActive = appActive;
   appActive = state === 'active';
   if (appActive && !wasActive) {
+    activeSince = Date.now();
     startTick();
     load(); // no-op if one is already loaded/loading
     scheduleCheck('app resumed');
+    refreshSettings(true).then(() => scheduleCheck('settings refreshed'));
   } else if (!appActive && wasActive) {
     stopTick();
     if (settleTimer) clearTimeout(settleTimer);
@@ -335,7 +471,7 @@ function onAppStateChange(state: AppStateStatus) {
 export function startAutoInterstitials() {
   if (started) return;
   started = true;
-  if (!ENABLED) {
+  if (!BUILD_ENABLED) {
     log(
       `disabled (enabled flag: ${AUTO_ADS_ENABLED}, platform: ${Platform.OS}, ` +
         `ad unit: ${AD_UNIT_ID ? 'set' : 'missing EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID'})`
@@ -345,12 +481,19 @@ export function startAutoInterstitials() {
     }
     return;
   }
-  log(`started: interval ${AUTO_AD_INTERVAL_MINUTES} min, check every ${TICK_MS / 1000}s`);
   appActive = AppState.currentState === 'active';
+  activeSince = Date.now();
   appStateSub = AppState.addEventListener('change', onAppStateChange);
+  // Last known admin settings first (works offline), then the live ones.
+  loadStoredSettings()
+    .then(() => {
+      log(`started: every ${intervalMs() / 60_000} min, check every ${tickMs() / 1000}s`);
+      if (appActive) startTick();
+      scheduleCheck('app launch');
+      return refreshSettings(true);
+    })
+    .then(() => scheduleCheck('settings loaded'));
   initMobileAds().then(() => load());
-  if (appActive) startTick();
-  scheduleCheck('app launch');
 }
 
 export function stopAutoInterstitials() {

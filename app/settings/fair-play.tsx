@@ -10,7 +10,7 @@ import GlassCard from '@/components/ui/GlassCard';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { Card, IconShape, IconTone } from '@/constants/brand';
 import ApiService from '@/utils/api';
-import { AppConfig, getAppConfig } from '@/utils/appConfig';
+import { AppConfig, getAppConfig, pickCloseTime } from '@/utils/appConfig';
 import { useTimeFormat } from '@/utils/timeFormat';
 
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -30,7 +30,6 @@ export default function FairPlayScreen() {
 
   const r = cfg?.rules;
   const tf = useTimeFormat();
-  const hourLabel = tf.hour;
   const timeLabel = (hhmm: string) => tf.clock(hhmm);
 
   return (
@@ -42,8 +41,8 @@ export default function FairPlayScreen() {
             <GlassCard><ActivityIndicator color="#5E72E4" /></GlassCard>
           ) : (
             <GlassCard>
-              <Step n={1} tone="primary" icon="time-outline" title={`Pick a number before ${hourLabel(r.pick_close_hour)}`}
-                text={`Choose one number from ${r.number_range[0]} to ${r.number_range[1]} each day${r.ads_for_daily_pick ? ` after watching ${r.ads_for_daily_pick} ads` : ''}. Picking closes at ${hourLabel(r.pick_close_hour)}.`} />
+              <Step n={1} tone="primary" icon="time-outline" title={`Pick a number before ${tf.clock(pickCloseTime(cfg).hhmm)}`}
+                text={`Choose one number from ${r.number_range[0]} to ${r.number_range[1]} each day${r.ads_for_daily_pick ? ` after watching ${r.ads_for_daily_pick} ads` : ''}. Picking closes at ${tf.clock(pickCloseTime(cfg).hhmm)}.`} />
               <Step n={2} tone="info" icon="shuffle-outline" title="The lucky number is chosen"
                 text={r.auto_draw
                   ? `The admin sets the day’s lucky number, or — if none is set — at ${timeLabel(r.auto_draw_time)} the system draws one at random from ${r.number_range[0]}–${r.number_range[1]}. Every number has the same chance; what players picked is never used to choose it.`

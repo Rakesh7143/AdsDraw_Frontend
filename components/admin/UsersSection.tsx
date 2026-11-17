@@ -109,6 +109,11 @@ export default function UsersSection({ api, onChanged }: { api: AdminApi; onChan
                     {!u.is_active ? <Badge label="Blocked" tone="danger" icon="ban" /> : null}
                   </View>
                   <Text style={styles.meta} numberOfLines={1}>@{u.username}{u.email ? ` · ${u.email}` : ''}</Text>
+                  {!u.is_active && u.blocked_by ? (
+                    <Text style={[styles.meta, { color: A.red, fontWeight: '700' }]} numberOfLines={1}>
+                      Blocked by @{u.blocked_by.username}{u.can_unblock === false ? ' · only they can unblock' : ' (you)'}
+                    </Text>
+                  ) : null}
                   <View style={styles.pills}>
                     <View style={styles.pill}><Ionicons name="wallet-outline" size={11} color={A.greenDark} /><Text style={[styles.pillText, { color: A.greenDark }]}>{inr(u.wallet_balance)}</Text></View>
                     <View style={styles.pill}><Ionicons name="people-outline" size={11} color={A.indigo} /><Text style={[styles.pillText, { color: A.indigo }]}>{u.referral_count ?? 0}</Text></View>

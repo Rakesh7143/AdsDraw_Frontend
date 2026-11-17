@@ -9,7 +9,7 @@ import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { SettingsRow, SettingsSection } from '@/components/ui/SettingsList';
 import { WEBSITE_URL } from '@/constants/config';
-import { appVersion, AppConfig, getAppConfig } from '@/utils/appConfig';
+import { AppConfig, displayVersion, getAppConfig } from '@/utils/appConfig';
 
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
@@ -27,7 +27,7 @@ export default function AboutScreen() {
         <View style={styles.body}>
           <View style={styles.brand}>
             <AppLogo size={80} wordmark="below" />
-            <Text style={styles.version}>Version {appVersion}</Text>
+            <Text style={styles.version}>Version {displayVersion(cfg)}</Text>
             <Text style={styles.made}>Made in India 🇮🇳</Text>
           </View>
 

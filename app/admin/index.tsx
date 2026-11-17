@@ -22,10 +22,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import ActivityFeed from '@/components/admin/ActivityFeed';
+import ActivitySection from '@/components/admin/ActivitySection';
+import AdminsSection from '@/components/admin/AdminsSection';
+import EventsSection from '@/components/admin/EventsSection';
+import WinnersSection from '@/components/admin/WinnersSection';
+import AnalyticsSection from '@/components/admin/AnalyticsSection';
+import NotificationsSection from '@/components/admin/NotificationsSection';
+import { RiskSheet, RiskStrip } from '@/components/admin/PayoutRisk';
 import AdminSettings from '@/components/admin/AdminSettings';
 import AuditLog from '@/components/admin/AuditLog';
-import CleanupCard from '@/components/admin/CleanupCard';
 import DailyResults from '@/components/admin/DailyResults';
 import DrawControl from '@/components/admin/DrawControl';
 import GamesSection from '@/components/admin/GamesSection';
@@ -62,15 +67,18 @@ import { formatDateTime, getTimeFormatNow, useTimeFormat } from '@/utils/timeFor
 
 type SectionKey =
   | 'stats' | 'live' | 'games' | 'setwinner' | 'picks' | 'dailywinners' | 'luckynumbers'
-  | 'paymentrequests' | 'userwallets' | 'prizeconfig' | 'users' | 'referrals' | 'activity' | 'results' | 'settings' | 'audit';
+  | 'paymentrequests' | 'userwallets' | 'prizeconfig' | 'users' | 'admins' | 'events' | 'analytics' | 'notifications' | 'referrals' | 'activity' | 'results' | 'settings' | 'audit';
 
 const NAV: { group: string; items: { key: SectionKey; label: string; icon: string; subtitle: string }[] }[] = [
   {
     group: 'Main',
     items: [
       { key: 'stats', label: 'Overview', icon: 'grid-outline', subtitle: 'Platform at a glance' },
+      { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', subtitle: 'Growth, retention, funnel and busiest hours' },
       { key: 'live', label: 'Live users', icon: 'radio-outline', subtitle: 'Who’s online now and daily visitors' },
-      { key: 'activity', label: 'Activity', icon: 'pulse-outline', subtitle: 'What users are doing, and data cleanup' },
+      { key: 'notifications', label: 'Notifications', icon: 'notifications-outline', subtitle: 'Message users in their in-app inbox' },
+      { key: 'events', label: 'Events', icon: 'sparkles-outline', subtitle: 'Animated dashboard banners with your image & schedule' },
+      { key: 'activity', label: 'Activity', icon: 'pulse-outline', subtitle: 'Per-user activity with date filters, live feed and cleanup' },
     ],
   },
   {
@@ -79,7 +87,7 @@ const NAV: { group: string; items: { key: SectionKey; label: string; icon: strin
       { key: 'setwinner', label: 'Draw control', icon: 'dice-outline', subtitle: 'Lucky number, announce & automatic result' },
       { key: 'results', label: 'Daily results', icon: 'ribbon-outline', subtitle: 'Winners as users see them, real vs generated' },
       { key: 'picks', label: 'Picks', icon: 'locate-outline', subtitle: 'Numbers picked by users' },
-      { key: 'dailywinners', label: 'Winners', icon: 'trophy-outline', subtitle: 'Winners and prize credits' },
+      { key: 'dailywinners', label: 'Winners', icon: 'trophy-outline', subtitle: 'Real winners by date, prize and draw, with filters' },
       { key: 'luckynumbers', label: 'Draw history', icon: 'calendar-outline', subtitle: 'Past winning numbers' },
       { key: 'games', label: 'Mini games', icon: 'game-controller-outline', subtitle: 'Plays, scores, coins and coin payouts' },
     ],
@@ -96,6 +104,7 @@ const NAV: { group: string; items: { key: SectionKey; label: string; icon: strin
     group: 'People',
     items: [
       { key: 'users', label: 'Users', icon: 'people-outline', subtitle: 'Add, edit, block & reset passwords' },
+      { key: 'admins', label: 'Admins', icon: 'shield-checkmark-outline', subtitle: 'Admin accounts, add admins & your password' },
       { key: 'referrals', label: 'Referrals', icon: 'git-network-outline', subtitle: 'Who invited whom & bonus progress' },
     ],
   },
@@ -152,7 +161,6 @@ export default function AdminConsole() {
   const [pendingCount, setPendingCount] = useState(0);
   const [todayPrize, setTodayPrize] = useState<number | null>(null);
   const [picks, setPicks] = useState<any>(null);
-  const [dailyWinners, setDailyWinners] = useState<any>({ winners: [], total_winners: 0, total_prize_distributed: 0 });
   const [walletData, setWalletData] = useState<any>({ users: [], total_wallet_amount: 0, total_users: 0 });
   const [luckyHistory, setLuckyHistory] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
@@ -165,7 +173,6 @@ export default function AdminConsole() {
   const [exportOpen, setExportOpen] = useState(false);
   const [dayExporting, setDayExporting] = useState(false);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
-  const [winnerFilter, setWinnerFilter] = useState<'all' | 'paid' | 'pending'>('all');
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'approved' | 'paid' | 'rejected'>('pending');
 
   // actions
@@ -173,6 +180,7 @@ export default function AdminConsole() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [proofFor, setProofFor] = useState<any>(null);
   const [upiFor, setUpiFor] = useState<any>(null);
+  const [riskFor, setRiskFor] = useState<any>(null);
   const [rejectFor, setRejectFor] = useState<any>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
@@ -260,12 +268,6 @@ export default function AdminConsole() {
           if (r.ok) setPicks(r.data);
           break;
         }
-        case 'dailywinners': {
-          const status = winnerFilter === 'all' ? '' : winnerFilter;
-          const r = await api(`/api/admin/daily-winners/?search=${q}&status=${status}`);
-          if (r.ok) setDailyWinners(r.data?.results || { winners: [] });
-          break;
-        }
         case 'userwallets': {
           const r = await api(`/api/admin/users-wallets/?search=${q}`);
           if (r.ok) setWalletData(r.data);
@@ -297,7 +299,7 @@ export default function AdminConsole() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [active, api, debounced, pickDate, winnerFilter, payFilter]);
+  }, [active, api, debounced, pickDate, payFilter]);
 
   useEffect(() => {
     fetchBasics();
@@ -354,7 +356,9 @@ export default function AdminConsole() {
 
   // ─── actions ──────────────────────────────────────────
   const approve = (item: any) =>
-    Alert.alert('Approve payout', `Approve ${inr(item.amount, 2)} for ${item.user_name}?`, [
+    Alert.alert(
+      item.risk?.level === 'high' ? '⚠️ High-risk payout' : 'Approve payout',
+      (item.risk?.level === 'high' ? `Risk check found: ${item.risk.top.join(', ')}.\n\n` : '') + `Approve ${inr(item.amount, 2)} for ${item.user_name}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Approve',
@@ -615,44 +619,6 @@ export default function AdminConsole() {
     );
   };
 
-  const renderWinners = () => (
-    <>
-      <SearchBar value={search} onChangeText={setSearch} placeholder="Search winner by name or username" />
-      <View style={{ height: 10 }} />
-      <Segmented
-        value={winnerFilter}
-        onChange={setWinnerFilter}
-        options={[{ key: 'all', label: 'All' }, { key: 'paid', label: 'Credited' }, { key: 'pending', label: 'Not credited' }]}
-      />
-      <View style={[styles.statGrid, { marginTop: 14 }]}>
-        <StatTile style={styles.statCell} label="Winners" value={String(dailyWinners.total_winners ?? 0)} icon="trophy" colors={['#FB6340', '#FBB140']} />
-        <StatTile style={styles.statCell} label="Prize total" value={inr(dailyWinners.total_prize_distributed)} icon="cash" colors={['#2DCE89', '#2DCECC']} />
-      </View>
-      <View style={{ height: 14 }} />
-      {loading ? (
-        <SkeletonList />
-      ) : (dailyWinners.winners || []).length === 0 ? (
-        <AdminCard><EmptyState icon="trophy-outline" title="No winners found" text="Try another filter or search." tone="warning" /></AdminCard>
-      ) : (
-        <AdminCard padded={false}>
-          {dailyWinners.winners.map((w: any, i: number) => (
-            <View key={w.id ?? i} style={[as.row, i < dailyWinners.winners.length - 1 && as.divider]}>
-              <View style={styles.numBadge}><Text style={styles.numBadgeText}>{w.winning_number}</Text></View>
-              <View style={{ flex: 1 }}>
-                <Text style={as.name} numberOfLines={1}>{w.user_name}</Text>
-                <Text style={as.meta} numberOfLines={1}>@{w.username} · {w.result_date}</Text>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Text style={[as.amount, { color: A.greenDark }]}>{inr(w.prize_amount, 2)}</Text>
-                <StatusBadge status={w.credited ? 'credited' : 'uncredited'} />
-              </View>
-            </View>
-          ))}
-        </AdminCard>
-      )}
-    </>
-  );
-
   const renderHistory = () =>
     loading ? (
       <SkeletonList />
@@ -718,6 +684,8 @@ export default function AdminConsole() {
                 <Text style={styles.upiLink} numberOfLines={1}>{p.upi_id || 'Not set'}</Text>
               </Pressable>
             </View>
+
+            <RiskStrip risk={p.risk} onPress={() => setRiskFor(p)} />
 
             <View style={styles.payActions}>
               <Btn small variant="outline" tone="info" title="UPI details" icon="qr-code-outline" onPress={() => setUpiFor(p)} style={{ flex: 1 }} />
@@ -820,19 +788,20 @@ export default function AdminConsole() {
       case 'activity':
         return (
           <>
-            <ActivityFeed api={api} onOpenUser={setActivityUser} />
-            <SectionLabel title="Maintenance" />
-            <CleanupCard api={api} />
-            <UserDetailSheet visible={activityUser !== null} userId={activityUser} onClose={() => setActivityUser(null)} api={api} onChanged={fetchBasics} />
+            <ActivitySection api={api} onChanged={fetchBasics} />
           </>
         );
       case 'picks': return renderPicks();
-      case 'dailywinners': return renderWinners();
+      case 'dailywinners': return <WinnersSection api={api} onChanged={fetchBasics} />;
       case 'luckynumbers': return renderHistory();
       case 'paymentrequests': return renderPayments();
       case 'userwallets': return renderWallets();
       case 'prizeconfig': return renderPrize();
       case 'users': return <UsersSection api={api} onChanged={fetchBasics} />;
+      case 'admins': return <AdminsSection api={api} />;
+      case 'events': return <EventsSection api={api} />;
+      case 'analytics': return <AnalyticsSection api={api} />;
+      case 'notifications': return <NotificationsSection api={api} />;
       case 'referrals': return <ReferralsSection api={api} onChanged={fetchBasics} />;
     }
   };
@@ -998,6 +967,7 @@ export default function AdminConsole() {
         </View>
       </Modal>
 
+      <RiskSheet api={api} payout={riskFor} onClose={() => setRiskFor(null)} />
       <PaymentProofModal
         visible={!!proofFor}
         withdrawal={proofFor}

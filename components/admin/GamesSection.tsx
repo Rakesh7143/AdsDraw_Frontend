@@ -3,14 +3,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { max } from 'd3-array';
 import { scaleLinear } from 'd3-scale';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
+import { DayPlayView } from './GamesPlayView';
+import { useDebounced, usePaged } from './hooks';
 import Sheet, { AdminApi } from './Sheet';
 import { A, AdminCard, Badge, CardHeader, EmptyState, Initials, inr, SearchBar, SectionLabel, Segmented, SkeletonList, StatTile } from './ui';
 
-type Tab = 'overview' | 'players' | 'plays' | 'conversions';
+type Tab = 'day' | 'overview' | 'players' | 'plays' | 'conversions';
 type Sort = 'coins' | 'earned' | 'plays' | 'recent';
 
 const fmt = (n: any) => Number(n || 0).toLocaleString('en-IN');
@@ -94,37 +96,6 @@ function More({ show, loading, onPress }: { show: boolean; loading: boolean; onP
       {loading ? <ActivityIndicator color={A.indigo} /> : <Text style={s.moreText}>Load more</Text>}
     </Pressable>
   );
-}
-
-/** Paged list loader: resets when `url` changes, appends on loadMore. */
-function usePaged(api: AdminApi, url: string, key: string) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [meta, setMeta] = useState<any>({});
-  const [page, setPage] = useState(1);
-  const [more, setMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const fetchPage = useCallback(
-    async (p: number) => {
-      setLoading(true);
-      try {
-        const r = await api(`${url}${url.includes('?') ? '&' : '?'}page=${p}`);
-        if (r.ok) {
-          setRows((old) => (p === 1 ? r.data[key] || [] : [...old, ...(r.data[key] || [])]));
-          setMore(!!r.data.has_more);
-          setMeta(r.data);
-          setPage(p);
-        }
-      } finally {
-        setLoading(false);
-      }
-    },
-    [api, url, key]
-  );
-  useEffect(() => {
-    fetchPage(1);
-  }, [fetchPage]);
-  return { rows, meta, more, loading, loadMore: () => fetchPage(page + 1) };
 }
 
 // ── player detail sheet ───────────────────────────────────
@@ -262,15 +233,6 @@ function Overview({ api, onOpen }: { api: AdminApi; onOpen: (id: number) => void
   );
 }
 
-function useDebounced(value: string) {
-  const [q, setQ] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setQ(value.trim()), 350);
-    return () => clearTimeout(t);
-  }, [value]);
-  return q;
-}
-
 function Players({ api, onOpen }: { api: AdminApi; onOpen: (id: number) => void }) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<Sort>('coins');
@@ -342,8 +304,8 @@ function Conversions({ api }: { api: AdminApi }) {
   return (
     <>
       <View style={s.grid}>
-        <StatTile style={s.cell} label="Conversions" value={fmt(list.meta.count)} icon="swap-horizontal" colors={['#5E72E4', '#825EE4']} />
-        <StatTile style={s.cell} label="Paid to wallets" value={inr(list.meta.total_rupees)} icon="cash" colors={['#2DCE89', '#2DCECC']} foot={`${fmt(list.meta.total_coins)} coins`} />
+        <StatTile style={s.cell} label="Conversions" value={fmt(list.meta?.count)} icon="swap-horizontal" colors={['#5E72E4', '#825EE4']} />
+        <StatTile style={s.cell} label="Paid to wallets" value={inr(list.meta?.total_rupees)} icon="cash" colors={['#2DCE89', '#2DCECC']} foot={`${fmt(list.meta?.total_coins)} coins`} />
       </View>
       <SearchBar value={search} onChangeText={setSearch} placeholder="Search by player" />
       <View style={{ height: 12 }} />
@@ -360,7 +322,7 @@ function Conversions({ api }: { api: AdminApi }) {
 }
 
 export default function GamesSection({ api }: { api: AdminApi }) {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>('day');
   const [openId, setOpenId] = useState<number | null>(null);
   const [games, setGames] = useState<{ slug: string; name: string }[]>([]);
   useEffect(() => {
@@ -372,9 +334,10 @@ export default function GamesSection({ api }: { api: AdminApi }) {
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
-        options={[{ key: 'overview', label: 'Overview' }, { key: 'players', label: 'Players' }, { key: 'plays', label: 'Plays' }, { key: 'conversions', label: 'Payouts' }]}
+        options={[{ key: 'day', label: 'Play view' }, { key: 'overview', label: 'Overview' }, { key: 'players', label: 'Players' }, { key: 'plays', label: 'Plays' }, { key: 'conversions', label: 'Payouts' }]}
       />
       <View style={{ height: 14 }} />
+      {tab === 'day' ? <DayPlayView api={api} /> : null}
       {tab === 'overview' ? <Overview api={api} onOpen={setOpenId} /> : null}
       {tab === 'players' ? <Players api={api} onOpen={setOpenId} /> : null}
       {tab === 'plays' ? <Plays api={api} games={games} /> : null}
