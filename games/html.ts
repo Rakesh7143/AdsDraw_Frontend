@@ -16,6 +16,9 @@ export type GameConfig = {
   map?: string;
   /** status-bar height so the HUD clears the notch */
   topInset?: number;
+  /** 3D quality: simple = the player's "Simple graphics" switch (locks Low);
+   *  tier = last tier the FPS monitor settled on for this phone (0 Low, 1 Medium, 2 High) */
+  gfx?: { simple: boolean; tier?: number };
 };
 
 const put = (s: string, key: string, value: string) => s.split(key).join(value);

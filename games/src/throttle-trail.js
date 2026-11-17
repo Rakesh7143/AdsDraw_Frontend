@@ -15,9 +15,9 @@
       for (i = 0; i < c.length; i++) road.add(170, c[i], h[i]);
       road.close(); road.decorate(road.theme.props, 6);
       maxS = road.SL * 60; pos = 0; px = 0; speed = maxS * 0.3; steer = 0; prog = 0; lives = 3; inv = 0; coin = null; near = 0; done = false;
-      target = 2200 + 300 * RZ.stage;
+      target = 2600 + 300 * RZ.stage;
       cars = [];
-      var n = Math.min(46, 26 + RZ.stage * 2);
+      var n = Math.min(52, 28 + RZ.lvl * 2);
       for (i = 0; i < n; i++) cars.push({ z: road.SL * 60 + (i / n) * (road.len - road.SL * 60) + RZ.rnd(0, 400), o: RZ.pick([-0.66, 0, 0.66]),
         sp: maxS * RZ.rnd(0.3, 0.5), col: RZ.pick(COLS), truck: Math.random() < 0.22 });
     },
@@ -26,7 +26,7 @@
       var W = RZ.W, t = RZ.t, i, c, dir = RZ.ptr.down ? (RZ.ptr.x < W / 2 ? -1 : 1) : 0;
       steer = RZ.lerp(steer, dir, Math.min(1, dt * 10));
       var seg = road.at(pos + road.pz), sp = speed / maxS, off = Math.abs(px) > 1.02;
-      var cap = maxS * Math.min(1.12, (0.62 + 0.38 * Math.min(1, t / 45)) * (1 + 0.012 * RZ.stage)) * (off ? 0.4 : 1);
+      var cap = maxS * Math.min(1.2, (0.68 + 0.32 * Math.min(1, t / 30)) * (1 + 0.012 * RZ.lvl)) * (off ? 0.4 : 1);
       speed = speed < cap ? Math.min(cap, speed + maxS * 0.2 * dt) : Math.max(cap, speed - maxS * 1.3 * dt);
       px += steer * dt * 2.6; px -= dt * 2 * sp * sp * seg.curve * 0.3; px = RZ.clamp(px, -1.9, 1.9);
       pos = (pos + speed * dt) % road.len; prog += speed * dt; road.bgX += seg.curve * sp * dt * 90;

@@ -9,9 +9,9 @@
 
   function newBall() {
     var kinds = [[0.82, 'pace'], [1.02, 'medium'], [1.36, 'slower'], [0.92, 'pace'], [1.12, 'medium']];
-    var k = RZ.pick(kinds), quick = Math.max(0.72, 1 - 0.03 * (RZ.stage - 1));
-    ball = { d: k[0] * quick * RZ.rnd(0.94, 1.06), t: 0, line: RZ.rnd(-1, 1), swing: RZ.rnd(-1, 1) * (RZ.stage > 2 ? 1 : 0.5), kb: RZ.rnd(0.52, 0.7),
-      stumps: Math.random() < Math.min(0.7, 0.45 + 0.03 * RZ.stage), swung: false, gold: RZ.bonusDue() };
+    var k = RZ.pick(kinds), quick = Math.max(0.7, 1 - 0.03 * (RZ.lvl - 1));
+    ball = { d: k[0] * quick * RZ.rnd(0.94, 1.06), t: 0, line: RZ.rnd(-1, 1), swing: RZ.rnd(-1, 1) * Math.min(1.5, 0.7 + RZ.lvl * 0.06), kb: RZ.rnd(0.52, 0.7),
+      stumps: Math.random() < Math.min(0.75, 0.45 + 0.03 * RZ.lvl), swung: false, gold: RZ.bonusDue() };
     phase = 'flight'; pt = 0;
   }
   // ball position on screen for flight fraction k (0 = bowler's hand, 1 = at the bat)
@@ -32,14 +32,14 @@
     help: 'TAP when the ball reaches the bat.\nWatch the ring: swing as it closes. Slower balls will trick you!',
     init: function () {
       runs = 0; wk = 0; timeLeft = TIME; phase = 'wait'; pt = 0; ball = null; swingT = 9; done = false; win = false; shot = null; lastMsg = '';
-      target = 22 + 6 * RZ.stage;
+      target = 36 + 8 * RZ.stage;
       crowd = [];
       for (var i = 0; i < 260; i++) crowd.push({ x: Math.random(), y: Math.random(), c: RZ.pick(['#ff4d6d', '#35c2ff', '#ffd54a', '#f4f6fb', '#7dff8a', '#b388ff', '#ff8a1e']), p: Math.random() * 6 });
     },
     down: function () {
       if (phase !== 'flight' || !ball || ball.swung) return;
       ball.swung = true; swingT = 0;
-      var k = ball.t / ball.d, e = (k - 0.97) * ball.d, a = Math.abs(e), w = Math.max(0.6, 1 - 0.04 * (RZ.stage - 1));
+      var k = ball.t / ball.d, e = (k - 0.97) * ball.d, a = Math.abs(e), w = Math.max(0.58, 1 - 0.04 * (RZ.lvl - 1));
       if (a < 0.19 * w) {
         RZ.sfx('bat');
         var r = a < 0.045 * w ? 6 : a < 0.088 * w ? 4 : a < 0.135 * w ? 2 : 1, b = ballAt(Math.min(1, k));

@@ -12,6 +12,7 @@ import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, ScrollView,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import GameIcon from '@/components/games/GameIcon';
 import AppBackground from '@/components/ui/AppBackground';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { Brand } from '@/constants/brand';
@@ -21,6 +22,9 @@ import { useAutoAdBlock } from '@/utils/autoInterstitial';
 import { GamesApi, type GameStats } from '@/utils/gamesApi';
 
 const SOUND_KEY = 'games_sound';
+const GFX_SIMPLE_KEY = 'games_gfx_simple';
+/** quality tier the in-game FPS monitor settled on for this phone */
+const GFX_TIER_KEY = 'games_gfx_tier';
 const MAP_KEY = 'games_map_';
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-IN');
 
@@ -34,6 +38,9 @@ export default function GameScreen() {
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [sound, setSound] = useState(true);
+  const [simpleGfx, setSimpleGfx] = useState(false);
+  const [ready, setReady] = useState(false); // the game page posted 'ready'
+  const gfxTier = useRef<number | undefined>(undefined);
   const [map, setMap] = useState<string | undefined>(meta?.maps?.[0]?.key);
   const [html, setHtml] = useState<string | null>(null); // non-null = playing
 
@@ -58,12 +65,23 @@ export default function GameScreen() {
   useEffect(() => {
     loadStats();
     AsyncStorage.getItem(SOUND_KEY).then((v) => v !== null && setSound(v === '1')).catch(() => {});
+    AsyncStorage.getItem(GFX_SIMPLE_KEY).then((v) => setSimpleGfx(v === '1')).catch(() => {});
+    AsyncStorage.getItem(GFX_TIER_KEY)
+      .then((v) => {
+        const n = v === null ? NaN : Number(v);
+        if (n === 0 || n === 1 || n === 2) gfxTier.current = n;
+      })
+      .catch(() => {});
     AsyncStorage.getItem(MAP_KEY + slug).then((v) => v && meta?.maps?.some((m) => m.key === v) && setMap(v)).catch(() => {});
   }, [loadStats, slug, meta]);
 
   const toggleSound = (on: boolean) => {
     setSound(on);
     AsyncStorage.setItem(SOUND_KEY, on ? '1' : '0').catch(() => {});
+  };
+  const toggleSimpleGfx = (on: boolean) => {
+    setSimpleGfx(on);
+    AsyncStorage.setItem(GFX_SIMPLE_KEY, on ? '1' : '0').catch(() => {});
   };
   const chooseMap = (key: string) => {
     setMap(key);
@@ -77,16 +95,22 @@ export default function GameScreen() {
     async (mode: 'continue' | 'new'): Promise<GameConfig> => {
       const st = await GamesApi.start(slug, mode);
       session.current = st.session;
-      return { name: meta?.name || slug, goal: st.goal, stage: st.stage, sound, plan: st.plan, map, topInset: insets.top };
+      return {
+        name: meta?.name || slug, goal: st.goal, stage: st.stage, sound, plan: st.plan, map, topInset: insets.top,
+        gfx: { simple: simpleGfx, tier: gfxTier.current },
+      };
     },
-    [slug, meta, sound, map, insets.top]
+    [slug, meta, sound, map, insets.top, simpleGfx]
   );
 
   const play = async (mode: 'continue' | 'new') => {
     if (starting) return;
     setStarting(true);
     try {
-      setHtml(buildGameHtml(slug, await newSession(mode)));
+      const config = await newSession(mode);
+      setReady(false);
+      setTimeout(() => setReady(true), 6000); // never leave the cover up if 'ready' is lost
+      setHtml(buildGameHtml(slug, config));
     } catch (e: any) {
       if (e?.message === 'SESSION_EXPIRED') router.replace('/auth/login');
       else Alert.alert('Could not start the game', e?.message || 'Check your connection and try again.');
@@ -147,6 +171,17 @@ export default function GameScreen() {
         Alert.alert('Could not start the game', err?.message || 'Check your connection and try again.');
         exitGame();
       }
+    } else if (m.type === 'ready') {
+      setReady(true);
+    } else if (m.type === 'quality') {
+      // the game lowered (or raised) its 3D quality after measuring FPS; start there next time
+      const tier = Number(m.tier);
+      if (tier === 0 || tier === 1 || tier === 2) {
+        gfxTier.current = tier;
+        AsyncStorage.setItem(GFX_TIER_KEY, String(tier)).catch(() => {});
+      }
+    } else if (m.type === 'sound') {
+      toggleSound(!!m.on); // the in-game mute button
     } else if (m.type === 'exit') {
       exitGame();
     } else if (m.type === 'error') {
@@ -204,6 +239,13 @@ export default function GameScreen() {
           onShouldStartLoadWithRequest={(req) => !/^(https?|intent|market|tel|mailto):/i.test(req.url)}
           style={s.web}
         />
+        {!ready ? (
+          <View style={s.boot} pointerEvents="none">
+            <GameIcon slug={slug} size={84} />
+            <Text style={s.bootName}>{meta.name}</Text>
+            <ActivityIndicator color="#FFD54A" style={{ marginTop: 14 }} />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -218,7 +260,7 @@ export default function GameScreen() {
         <LinearGradient colors={meta.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
           <MaterialCommunityIcons name={meta.icon as any} size={170} color="rgba(255,255,255,0.14)" style={s.heroGhost} />
           <View style={s.heroIcon}>
-            <MaterialCommunityIcons name={meta.icon as any} size={40} color="#fff" />
+            <GameIcon slug={slug} size={88} />
           </View>
           <Text style={s.heroName}>{meta.name}</Text>
           <View style={s.statRow}>
@@ -280,6 +322,14 @@ export default function GameScreen() {
           <Text style={s.optionText}>Sound effects</Text>
           <Switch value={sound} onValueChange={toggleSound} trackColor={{ true: Brand.primary, false: 'rgba(255,255,255,0.25)' }} thumbColor="#fff" />
         </View>
+        <View style={s.option}>
+          <Feather name="zap" size={19} color="#fff" />
+          <View style={{ flex: 1 }}>
+            <Text style={s.optionText}>Simple graphics</Text>
+            <Text style={s.optionSub}>Smoother play on older phones</Text>
+          </View>
+          <Switch value={simpleGfx} onValueChange={toggleSimpleGfx} trackColor={{ true: Brand.primary, false: 'rgba(255,255,255,0.25)' }} thumbColor="#fff" />
+        </View>
 
         <Text style={s.section}>How to play</Text>
         <View style={s.how}>
@@ -302,7 +352,7 @@ const s = StyleSheet.create({
 
   hero: { borderRadius: 24, padding: 20, overflow: 'hidden', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   heroGhost: { position: 'absolute', right: -30, top: -20 },
-  heroIcon: { width: 76, height: 76, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
+  heroIcon: { width: 88, height: 88, borderRadius: 21, elevation: 8, backgroundColor: 'rgba(0,0,0,0.2)' },
   heroName: { color: '#fff', fontSize: 24, fontWeight: '900', marginTop: 12 },
   statRow: { flexDirection: 'row', marginTop: 16, backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 16, paddingVertical: 12, alignSelf: 'stretch' },
   stat: { flex: 1, alignItems: 'center' },
@@ -327,6 +377,9 @@ const s = StyleSheet.create({
 
   option: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.border },
   optionText: { flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '700' },
+  optionSub: { color: Brand.textMuted, fontSize: 12, marginTop: 1 },
+  boot: { ...StyleSheet.absoluteFillObject, backgroundColor: '#05070F', alignItems: 'center', justifyContent: 'center' },
+  bootName: { color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 14 },
 
   how: { backgroundColor: Brand.surface, borderRadius: 18, borderWidth: 1, borderColor: Brand.border, padding: 14, gap: 12 },
   howRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },

@@ -5,7 +5,7 @@
   var RZ = window.RZ, RZ3 = window.RZ3;
   if (!RZ3 || !RZ3.ok) return;
   var T = window.THREE, B = RZ3.B, S = RZ3.S, HP = Math.PI / 2, SHIP_Z = 5, FAR = -36;
-  var ship, flame, shield, XW, tx, shots, foes, eshots, drops, stars, wave, waves, toSpawn, spawnT, fireT, lives, inv, power, coin, done, between;
+  var ship, flame, shield, guard, XW, tx, lastX, shots, foes, eshots, drops, stars, wave, waves, toSpawn, spawnT, fireT, lives, inv, power, coin, done, between;
   var geos = {};
   function geo(name) {
     if (geos[name]) return geos[name];
@@ -24,27 +24,29 @@
 
   function boom(o, cols, n) { var p = RZ3.screen(o.x, 0, o.z); RZ.burst(p.x, p.y, cols, n, 230, 4, 0); return p; }
   function startWave() {
-    wave++; toSpawn = 6 + wave * 2 + RZ.stage; spawnT = 0.8; between = 0;
+    wave++; toSpawn = 6 + wave * 2 + Math.round(Math.min(26, RZ.lvl)); spawnT = 0.8; between = 0;
     RZ.popup('WAVE ' + wave, RZ.W / 2, RZ.H * 0.4, '#7df9ff', 34);
   }
   function spawnFoe() {
-    var drone = Math.random() < Math.min(0.6, 0.2 + wave * 0.06 + RZ.stage * 0.02), big = !drone && Math.random() < 0.35, r = drone ? 1.0 : big ? 1.5 : 0.85;
+    var drone = Math.random() < Math.min(0.65, 0.2 + wave * 0.06 + RZ.lvl * 0.02), big = !drone && Math.random() < 0.35, r = drone ? 1.0 : big ? 1.5 : 0.85;
     var m = RZ3.add(RZ3.mesh(geo(drone ? 'drone' : Math.random() < 0.5 ? 'rockA' : 'rockB')));
     if (!drone) m.scale.set(r, r, r);
+    // rocks drift sideways and bounce off the edges, so a lane that looks clear may not stay clear
     foes.push({ x: RZ.rnd(-XW + r, XW - r), z: FAR, r: r, drone: drone, hp: drone ? 2 : big ? 3 : 1, mesh: m, vr: RZ.rnd(-2, 2),
-      vz: (drone ? 4.4 : RZ.rnd(5.5, 9.5)) * (1 + 0.05 * RZ.stage), ph: Math.random() * 6, fire: RZ.rnd(1, 2.5), big: big });
+      vx: drone ? 0 : RZ.rnd(-1, 1) * Math.min(3.2, 0.6 + RZ.lvl * 0.22),
+      vz: (drone ? 4.4 : RZ.rnd(5.5, 9.5)) * Math.min(2.4, 1 + 0.05 * RZ.lvl), ph: Math.random() * 6, fire: RZ.rnd(1, 2.5), big: big });
   }
   function kill(arr, i) { RZ3.remove(arr[i].mesh); arr.splice(i, 1); }
   function hurt() {
     if (inv > 0) return;
-    lives--; inv = 1.8; power = 0; RZ.shake(12, 0.4); RZ.flash('#ff3b3b', 0.4); RZ.sfx('boom'); RZ.haptic('heavy');
+    lives--; inv = 1.8; power = 0; RZ.shake(6, 0.25); RZ.flash('#ff3b3b', 0.28); RZ.sfx('boom'); RZ.haptic('heavy');
     boom({ x: ship.position.x, z: SHIP_Z }, ['#35f0ff', '#fff', '#ff8a1e'], 30);
     if (lives <= 0) { done = true; ship.visible = false; RZ.end({ title: 'Ship destroyed', text: 'You reached wave ' + wave + ' of ' + waves + '.' }); }
   }
 
   RZ.start({
     gl: true,
-    help: 'DRAG to move your ship. It fires on its own.\nDodge rocks and drone fire. You have 3 lives.',
+    help: 'DRAG anywhere to move your ship. It fires on its own.\nDodge rocks and drone fire. You have 3 lives.',
     init: function () {
       var i, cam = RZ3.cam;
       RZ3.reset({ sky: ['#04041a', '#0b0f3a', '#2a0f52'], fov: 56, night: true });
@@ -61,17 +63,22 @@
       ship = RZ3.add(RZ3.mesh(geo('ship'))); ship.position.set(0, 0, SHIP_Z); tx = 0;
       flame = new T.Mesh(new T.ConeGeometry(0.2, 0.8, 6), RZ3.own(new T.MeshBasicMaterial({ color: '#ffb02e' }))); flame.rotation.x = HP; flame.position.set(0, 0, 1.6); ship.add(flame);
       shield = new T.Mesh(new T.TorusGeometry(1.5, 0.05, 6, 24), RZ3.own(new T.MeshBasicMaterial({ color: '#7dff8a' }))); shield.rotation.x = HP; ship.add(shield);
+      // after a hit the ship stays visible inside a pulsing white ring (an on/off blink on a moving ship reads as two ships)
+      guard = new T.Mesh(new T.TorusGeometry(1.75, 0.07, 6, 28), RZ3.own(new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }))); guard.rotation.x = HP; ship.add(guard);
       shots = []; foes = []; eshots = []; drops = []; wave = 0; lives = 3; inv = 0; power = 0; fireT = 0; coin = null; done = false; between = 0;
-      waves = 4 + Math.min(4, RZ.stage);
+      waves = 6 + Math.min(4, RZ.stage);
       startWave();
     },
-    down: function (x) { tx = (x / RZ.W * 2 - 1) * XW; },
-    move: function (x) { tx = (x / RZ.W * 2 - 1) * XW; },
+    // relative drag: the ship follows finger movement from anywhere on screen (1.5x), so the thumb never
+    // has to cover the ship or reach the screen edges, where Android's back gesture would pause the game
+    down: function (x) { lastX = x; },
+    grab: function (x) { lastX = x; }, // another finger took over: re-anchor so the ship does not jump
+    move: function (x) { tx = RZ.clamp(tx + ((x - lastX) / RZ.W) * 2 * XW * 1.5, -XW + 0.9, XW - 0.9); lastX = x; },
     update: function (dt) {
       if (done) return;
       var i, j, f, s, sx = ship.position.x, a = stars.geometry.attributes.position;
-      var nx = RZ.clamp(RZ.lerp(sx, tx, Math.min(1, dt * 14)), -XW + 0.9, XW - 0.9);
-      ship.rotation.z = RZ.lerp(ship.rotation.z, RZ.clamp(-(nx - sx) / (dt || 0.016) / 14, -0.9, 0.9), Math.min(1, dt * 10)); ship.position.x = sx = nx;
+      var nx = RZ.clamp(RZ.lerp(sx, tx, Math.min(1, dt * 18)), -XW + 0.9, XW - 0.9);
+      ship.rotation.z = RZ.lerp(ship.rotation.z, RZ.clamp(-(nx - sx) / (dt || 0.016) / 22, -0.5, 0.5), Math.min(1, dt * 6)); ship.position.x = sx = nx;
       if (inv > 0) inv -= dt; if (power > 0) power -= dt;
       for (i = 2; i < a.array.length; i += 3) { a.array[i] += 26 * dt; if (a.array[i] > 16) a.array[i] = -90; } a.needsUpdate = true;
       fireT -= dt;
@@ -80,13 +87,20 @@
         (power > 0 ? [-0.75, 0.75] : [0]).forEach(function (o) { var m = RZ3.add(new T.Mesh(shotGeo, cyan)); m.position.set(sx + o, 0, SHIP_Z - 1.4); shots.push({ mesh: m }); });
       }
       for (i = shots.length - 1; i >= 0; i--) { shots[i].mesh.position.z -= 34 * dt; if (shots[i].mesh.position.z < FAR - 4) kill(shots, i); }
-      if (toSpawn > 0) { spawnT -= dt; if (spawnT <= 0) { spawnFoe(); toSpawn--; spawnT = Math.max(0.28, 0.75 - wave * 0.04 - RZ.stage * 0.015); } }
+      if (toSpawn > 0) { spawnT -= dt; if (spawnT <= 0) {
+        spawnFoe(); toSpawn--;
+        if (toSpawn > 0 && Math.random() < Math.min(0.4, RZ.lvl * 0.035)) { spawnFoe(); toSpawn--; } // sometimes two arrive together
+        spawnT = Math.max(0.26, 0.75 - wave * 0.04 - RZ.lvl * 0.015);
+      } }
       for (i = foes.length - 1; i >= 0; i--) {
         f = foes[i]; f.z += f.vz * dt;
         if (f.drone) {
           f.x = RZ.clamp(f.x + Math.sin(RZ.t * 2 + f.ph) * 5 * dt, -XW + 1, XW - 1); f.mesh.rotation.y += dt * 2;
-          f.fire -= dt; if (f.fire <= 0 && f.z > -30 && f.z < -6) { f.fire = RZ.rnd(1.6, 3) / (1 + 0.06 * RZ.stage); var em = RZ3.add(new T.Mesh(ballGeo, pink)); em.position.set(f.x, 0, f.z + 1); eshots.push({ mesh: em, vx: RZ.clamp((sx - f.x) * 0.5, -4, 4) }); }
-        } else { f.mesh.rotation.x += f.vr * dt; f.mesh.rotation.y += f.vr * 0.7 * dt; }
+          f.fire -= dt; if (f.fire <= 0 && f.z > -30 && f.z < -6) { f.fire = RZ.rnd(1.6, 3) / Math.min(2.6, 1 + 0.06 * RZ.lvl); var em = RZ3.add(new T.Mesh(ballGeo, pink)); em.position.set(f.x, 0, f.z + 1); eshots.push({ mesh: em, vx: RZ.clamp((sx - f.x) * 0.5, -4, 4) }); }
+        } else {
+          f.x += f.vx * dt; if (Math.abs(f.x) > XW - f.r) { f.x = RZ.clamp(f.x, -XW + f.r, XW - f.r); f.vx = -f.vx; }
+          f.mesh.rotation.x += f.vr * dt; f.mesh.rotation.y += f.vr * 0.7 * dt;
+        }
         f.mesh.position.set(f.x, 0, f.z);
         for (j = shots.length - 1; j >= 0; j--) {
           s = shots[j].mesh.position;
@@ -127,7 +141,8 @@
       RZ.info('Wave ' + wave + '/' + waves + '   ' + '♥♥♥'.slice(0, lives));
     },
     draw: function () {
-      ship.visible = lives > 0 && !(inv > 0 && Math.floor(RZ.t * 14) % 2 === 0);
+      ship.visible = lives > 0;
+      guard.visible = inv > 0; guard.material.opacity = 0.35 + 0.55 * Math.abs(Math.sin(RZ.t * 9)); var gs = 1 + 0.08 * Math.sin(RZ.t * 9); guard.scale.set(gs, gs, 1);
       flame.scale.set(1, 0.7 + Math.random() * 0.8, 1); shield.visible = power > 0; shield.rotation.z = RZ.t * 3;
     }
   });

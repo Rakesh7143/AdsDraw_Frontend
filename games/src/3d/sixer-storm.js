@@ -9,9 +9,9 @@
   var runs, target, wk, timeLeft, phase, pt, ball, swingT, done, shot, ballMesh, goldMesh, shadow, bat, bowler, stumps, stumpT, lastSix;
 
   function newBall() {
-    var kinds = [0.82, 1.02, 1.36, 0.92, 1.12], quick = Math.max(0.72, 1 - 0.03 * (RZ.stage - 1));
-    ball = { d: RZ.pick(kinds) * quick * RZ.rnd(0.94, 1.06), t: 0, line: RZ.rnd(-1, 1), swing: RZ.rnd(-1, 1) * (RZ.stage > 2 ? 1 : 0.5), kb: RZ.rnd(0.52, 0.7),
-      stumps: Math.random() < Math.min(0.7, 0.45 + 0.03 * RZ.stage), swung: false, gold: RZ.bonusDue() };
+    var kinds = [0.82, 1.02, 1.36, 0.92, 1.12], quick = Math.max(0.7, 1 - 0.03 * (RZ.lvl - 1));
+    ball = { d: RZ.pick(kinds) * quick * RZ.rnd(0.94, 1.06), t: 0, line: RZ.rnd(-1, 1), swing: RZ.rnd(-1, 1) * Math.min(1.5, 0.7 + RZ.lvl * 0.06), kb: RZ.rnd(0.52, 0.7),
+      stumps: Math.random() < Math.min(0.75, 0.45 + 0.03 * RZ.lvl), swung: false, gold: RZ.bonusDue() };
     phase = 'flight'; pt = 0; ballMesh.visible = !ball.gold; goldMesh.visible = !!ball.gold;
   }
   function ballAt(k) { // k: 0 = bowler's hand, 1 = at the bat
@@ -68,12 +68,12 @@
       shadow = new T.Mesh(new T.CircleGeometry(0.2, 12), RZ3.own(new T.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35 }))); shadow.rotation.x = -HP; RZ3.add(shadow);
       ballMesh.visible = goldMesh.visible = shadow.visible = false;
       runs = 0; wk = 0; timeLeft = TIME; phase = 'wait'; pt = 0; ball = null; swingT = 9; done = false; shot = null; lastSix = -9;
-      target = 22 + 6 * RZ.stage;
+      target = 36 + 8 * RZ.stage;
     },
     down: function () {
       if (phase !== 'flight' || !ball || ball.swung) return;
       ball.swung = true; swingT = 0;
-      var k = ball.t / ball.d, e = (k - 0.97) * ball.d, a = Math.abs(e), w = Math.max(0.6, 1 - 0.04 * (RZ.stage - 1));
+      var k = ball.t / ball.d, e = (k - 0.97) * ball.d, a = Math.abs(e), w = Math.max(0.58, 1 - 0.04 * (RZ.lvl - 1));
       if (a < 0.19 * w) {
         RZ.sfx('bat');
         var r = a < 0.045 * w ? 6 : a < 0.088 * w ? 4 : a < 0.135 * w ? 2 : 1, b = ballAt(Math.min(1, k)), big = r >= 4;

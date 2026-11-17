@@ -6,15 +6,15 @@
   var ship, shots, foes, eshots, stars, wave, waves, toSpawn, spawnT, fireT, lives, inv, power, drops, coin, done, between;
 
   function startWave() {
-    wave++; toSpawn = 6 + wave * 2 + RZ.stage; spawnT = 0.8; between = 0;
+    wave++; toSpawn = 6 + wave * 2 + Math.round(Math.min(26, RZ.lvl)); spawnT = 0.8; between = 0;
     RZ.popup('WAVE ' + wave, RZ.W / 2, RZ.H * 0.4, '#7df9ff', 34);
   }
   function spawnFoe() {
-    var W = RZ.W, drone = Math.random() < Math.min(0.6, 0.2 + wave * 0.06 + RZ.stage * 0.02), big = !drone && Math.random() < 0.35, i, pts = [];
+    var W = RZ.W, drone = Math.random() < Math.min(0.65, 0.2 + wave * 0.06 + RZ.lvl * 0.02), big = !drone && Math.random() < 0.35, i, pts = [];
     var r = drone ? 15 : big ? 30 : 18;
     if (!drone) for (i = 0; i < 9; i++) pts.push(RZ.rnd(0.72, 1.1));
     foes.push({ x: RZ.rnd(r + 6, W - r - 6), y: -r - 10, r: r, drone: drone, hp: drone ? 2 : big ? 3 : 1, pts: pts, rot: Math.random() * 6, vr: RZ.rnd(-2, 2),
-      vy: (drone ? 70 : RZ.rnd(80, 150)) * (1 + 0.05 * RZ.stage), ph: Math.random() * 6, fire: RZ.rnd(1, 2.5), flash: 0 });
+      vy: (drone ? 70 : RZ.rnd(80, 150)) * Math.min(2.4, 1 + 0.05 * RZ.lvl), ph: Math.random() * 6, fire: RZ.rnd(1, 2.5), flash: 0 });
   }
   function hurt() {
     if (inv > 0) return;
@@ -29,7 +29,7 @@
       var W = RZ.W, H = RZ.H, i;
       ship = { x: W / 2, y: H * 0.84, tx: W / 2, tilt: 0 };
       shots = []; foes = []; eshots = []; drops = []; wave = 0; lives = 3; inv = 0; power = 0; fireT = 0; coin = null; done = false; between = 0;
-      waves = 4 + Math.min(4, RZ.stage);
+      waves = 6 + Math.min(4, RZ.stage);
       stars = []; for (i = 0; i < 110; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, z: RZ.rnd(0.3, 1) });
       startWave();
     },
@@ -47,12 +47,12 @@
         if (power > 0) { shots.push({ x: ship.x - 11, y: ship.y - 20 }); shots.push({ x: ship.x + 11, y: ship.y - 20 }); } else shots.push({ x: ship.x, y: ship.y - 24 });
       }
       for (i = shots.length - 1; i >= 0; i--) { shots[i].y -= 640 * dt; if (shots[i].y < -20) shots.splice(i, 1); }
-      if (toSpawn > 0) { spawnT -= dt; if (spawnT <= 0) { spawnFoe(); toSpawn--; spawnT = Math.max(0.28, 0.75 - wave * 0.04 - RZ.stage * 0.015); } }
+      if (toSpawn > 0) { spawnT -= dt; if (spawnT <= 0) { spawnFoe(); toSpawn--; spawnT = Math.max(0.26, 0.75 - wave * 0.04 - RZ.lvl * 0.015); } }
       for (i = foes.length - 1; i >= 0; i--) {
         f = foes[i]; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.flash > 0) f.flash -= dt;
         if (f.drone) {
           f.x = RZ.clamp(f.x + Math.sin(RZ.t * 2 + f.ph) * 110 * dt, f.r, W - f.r);
-          f.fire -= dt; if (f.fire <= 0 && f.y > 20 && f.y < H * 0.6) { f.fire = RZ.rnd(1.6, 3) / (1 + 0.06 * RZ.stage); eshots.push({ x: f.x, y: f.y + f.r, vx: RZ.clamp((ship.x - f.x) * 0.5, -90, 90), vy: 250 }); }
+          f.fire -= dt; if (f.fire <= 0 && f.y > 20 && f.y < H * 0.6) { f.fire = RZ.rnd(1.6, 3) / Math.min(2.6, 1 + 0.06 * RZ.lvl); eshots.push({ x: f.x, y: f.y + f.r, vx: RZ.clamp((ship.x - f.x) * 0.5, -90, 90), vy: 250 }); }
         }
         for (j = shots.length - 1; j >= 0; j--) {
           s = shots[j];

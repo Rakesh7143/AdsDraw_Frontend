@@ -15,7 +15,7 @@
   }
   function gateY(g) { return g.gy + Math.sin(RZ.t * 1.6 + g.ph) * g.mv; }
   function addGate(x) {
-    var g = { x: x, gy: RZ.rnd(-2.6, 3.2), gap: gap, hit: false, ph: Math.random() * 6, mv: RZ.stage > 3 ? RZ.rnd(0.5, 1.1) : 0, feather: null, coin: null, tk: null };
+    var g = { x: x, gy: RZ.rnd(-2.6, 3.2), gap: gap, hit: false, ph: Math.random() * 6, mv: RZ.rnd(0.4, 0.5 + Math.min(1, RZ.lvl * 0.07)), feather: null, coin: null, tk: null };
     g.bot = RZ3.add(RZ3.mesh(spire)); g.top = RZ3.add(RZ3.mesh(spire)); g.top.rotation.z = Math.PI;
     if (gates.length + passed < target) { var tk = RZ.bonusDue(); if (tk) { g.tk = tk; g.coin = RZ3.add(RZ3.coin()); g.coin.scale.set(0.75, 0.75, 0.75); } }
     if (!g.tk && Math.random() < 0.45) g.feather = RZ3.add(RZ3.mesh(featherGeo, RZ3.M.glow));
@@ -64,7 +64,7 @@
       wingR = RZ3.mesh(wg); wingR.position.set(-0.05, 0.12, -0.3); wingR.rotation.y = Math.PI; bird.add(wingR);
       bird.position.set(BX, 1, 0); vy = 0; wing = 9;
       gates = []; passed = 0; dead = false; deadT = 0; done = false;
-      target = 12 + 4 * RZ.stage; speed = Math.min(7.6, 4.2 + 0.26 * RZ.stage); gap = Math.max(2.5, 3.9 - 0.14 * RZ.stage);
+      target = 18 + 5 * RZ.stage; speed = Math.min(7.6, 4.2 + 0.26 * RZ.lvl); gap = Math.max(2.5, 3.9 - 0.14 * RZ.lvl);
       for (i = 0; i < 4; i++) addGate(8 + i * SPACE);
     },
     down: function () { if (!dead) { vy = 8.9; wing = 0; RZ.sfx('jump'); } },

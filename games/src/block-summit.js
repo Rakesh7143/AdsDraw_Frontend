@@ -11,7 +11,7 @@
   function spawn() {
     var top = stack[stack.length - 1], n = stack.length, fromLeft = n % 2 === 0;
     cur = { age: 0, w: top.w, x: fromLeft ? -top.w : RZ.W, dir: fromLeft ? 1 : -1, n: n,
-      sp: Math.min(560, 150 + n * 13 + RZ.stage * 12), gold: RZ.bonusDue() };
+      sp: Math.min(600, 150 + n * 14 + RZ.lvl * 12), gold: RZ.bonusDue() };
   }
   function block(c, x, y, w, h, n, gold) { // faux-3D box: front, top and right side
     var H0 = gold ? 46 : hue(n);
@@ -29,7 +29,7 @@
     init: function () {
       var W = RZ.W;
       stack = [{ x: W * 0.22, w: W * 0.56 }]; cam = 0; combo = 0; perfects = 0; pieces = []; done = false;
-      target = 12 + 3 * RZ.stage;
+      target = 18 + 4 * RZ.stage;
       clouds = []; for (var i = 0; i < 9; i++) clouds.push({ x: Math.random() * W, y: -i * 190 + RZ.rnd(-40, 40), s: RZ.rnd(0.7, 1.4), v: RZ.rnd(6, 18) });
       spawn();
     },

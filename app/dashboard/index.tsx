@@ -620,7 +620,7 @@ export default function DashboardScreen() {
                         </Reveal>
 
                         {/* Countdown — medium widget */}
-                        <Widget size="medium" fill="emerald" style={{ marginBottom: WIDGET_GAP }}>
+                        <Widget size="medium" fill="emerald" style={{ marginBottom: WIDGET_GAP + 6 }}>
                             <WidgetHeader
                                 icon={<Feather name="clock" size={13} color="rgba(255,255,255,0.92)" />}
                                 label="Selection closes in"

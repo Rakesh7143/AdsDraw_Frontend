@@ -23,7 +23,7 @@
     help: 'SWIPE UP from the ball to shoot.\nLonger swipe = more power. Aim where the hoop is going!',
     init: function () {
       balls = []; timeLeft = TIME; pts = 0; streak = 0; netT = 9; dragging = false; done = false; restT = 0;
-      target = 12 + 3 * RZ.stage; hoop = { x: RZ.W / 2, ph: 0 };
+      target = 18 + 4 * RZ.stage; hoop = { x: RZ.W / 2, ph: 0 };
       dots = []; for (var i = 0; i < 90; i++) dots.push({ x: Math.random(), y: Math.random(), r: RZ.rnd(2, 5), c: RZ.pick(['#ff4d6d', '#35c2ff', '#ffd54a', '#b388ff', '#fff']), p: Math.random() * 6 });
       newRest();
     },
@@ -41,8 +41,8 @@
       if (done) return;
       var W = RZ.W, H = RZ.H, i, b, r = rim();
       timeLeft -= dt; netT += dt;
-      hoop.ph += dt * Math.min(2.6, 0.7 + 0.22 * RZ.stage);
-      hoop.x = W / 2 + Math.sin(hoop.ph) * W * Math.min(0.3, 0.1 + 0.035 * RZ.stage);
+      hoop.ph += dt * Math.min(2.8, 0.7 + 0.22 * RZ.lvl);
+      hoop.x = W / 2 + Math.sin(hoop.ph) * W * Math.min(0.3, 0.1 + 0.035 * RZ.lvl);
       if (!rest) { restT -= dt; if (restT <= 0) newRest(); }
       for (i = balls.length - 1; i >= 0; i--) {
         b = balls[i]; b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vx * dt * 0.02 + dt * 3;

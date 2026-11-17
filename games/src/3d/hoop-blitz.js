@@ -53,7 +53,7 @@
       });
       ballGeo = new T.SphereGeometry(BR, 18, 14); ballGeo.keep = true; ballMat = RZ3.own(new T.MeshLambertMaterial({ map: ballTex })); goldMat = RZ3.own(new T.MeshLambertMaterial({ color: '#ffcf33', emissive: '#7a5200' }));
       balls = []; timeLeft = TIME; pts = 0; streak = 0; netT = 9; dragging = false; done = false; restT = 0;
-      target = 12 + 3 * RZ.stage;
+      target = 18 + 4 * RZ.stage;
       newRest();
     },
     down: function (x, y) { if (rest && y > RZ.H * 0.5) { dragging = true; sx = x; sy = y; } },
@@ -70,8 +70,8 @@
       if (done) return;
       var i, b, p, q;
       timeLeft -= dt; netT += dt;
-      hoop.ph += dt * Math.min(2.6, 0.7 + 0.22 * RZ.stage);
-      hoop.position.x = Math.sin(hoop.ph) * Math.min(2.6, 0.9 + 0.3 * RZ.stage);
+      hoop.ph += dt * Math.min(2.8, 0.7 + 0.22 * RZ.lvl);
+      hoop.position.x = Math.sin(hoop.ph) * Math.min(2.6, 0.9 + 0.3 * RZ.lvl);
       if (!rest) { restT -= dt; if (restT <= 0) newRest(); }
       for (i = balls.length - 1; i >= 0; i--) {
         b = balls[i]; p = b.mesh.position; b.age += dt;

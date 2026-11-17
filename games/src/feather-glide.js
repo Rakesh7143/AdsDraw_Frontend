@@ -7,7 +7,7 @@
 
   function ground() { return RZ.H * 0.9; }
   function addGate(x) {
-    var H = RZ.H, g = { x: x, gy: RZ.rnd(H * 0.24, H * 0.66), gap: gap, hit: false, ph: Math.random() * 6, mv: RZ.stage > 3 ? RZ.rnd(18, 40) : 0, feather: Math.random() < 0.45, coin: null };
+    var H = RZ.H, g = { x: x, gy: RZ.rnd(H * 0.24, H * 0.66), gap: gap, hit: false, ph: Math.random() * 6, mv: RZ.rnd(14, 18 + Math.min(36, RZ.lvl * 2.6)), feather: Math.random() < 0.45, coin: null };
     if (gates.length + passed < target) { var tk = RZ.bonusDue(); if (tk) { g.coin = tk; g.feather = false; } }
     gates.push(g);
   }
@@ -32,7 +32,7 @@
       var W = RZ.W, H = RZ.H;
       bird = { x: W * 0.3, y: H * 0.42, vy: 0, wing: 0 };
       gates = []; passed = 0; dead = false; deadT = 0; scroll = 0; done = false;
-      target = 12 + 4 * RZ.stage; speed = Math.min(265, 150 + 9 * RZ.stage); gap = Math.max(118, 188 - 7 * RZ.stage);
+      target = 18 + 5 * RZ.stage; speed = Math.min(265, 150 + 9 * RZ.lvl); gap = Math.max(118, 188 - 7 * RZ.lvl);
       spawnX = W + 120;
       for (var i = 0; i < 3; i++) addGate(spawnX + i * 235);
     },

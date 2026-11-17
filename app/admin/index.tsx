@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   Image,
@@ -27,8 +28,10 @@ import AuditLog from '@/components/admin/AuditLog';
 import CleanupCard from '@/components/admin/CleanupCard';
 import DailyResults from '@/components/admin/DailyResults';
 import DrawControl from '@/components/admin/DrawControl';
+import GamesSection from '@/components/admin/GamesSection';
 import LiveUsers from '@/components/admin/LiveUsers';
 import PaymentProofModal from '@/components/admin/PaymentProofModal';
+import PicksExportSheet, { downloadPicksExcel } from '@/components/admin/PicksExportSheet';
 import UserDetailSheet from '@/components/admin/UserDetailSheet';
 import ReferralsSection from '@/components/admin/ReferralsSection';
 import UsersSection from '@/components/admin/UsersSection';
@@ -58,7 +61,7 @@ import { rememberConsole, switchToUser } from '@/utils/consoleMode';
 import { formatDateTime, getTimeFormatNow, useTimeFormat } from '@/utils/timeFormat';
 
 type SectionKey =
-  | 'stats' | 'live' | 'setwinner' | 'picks' | 'dailywinners' | 'luckynumbers'
+  | 'stats' | 'live' | 'games' | 'setwinner' | 'picks' | 'dailywinners' | 'luckynumbers'
   | 'paymentrequests' | 'userwallets' | 'prizeconfig' | 'users' | 'referrals' | 'activity' | 'results' | 'settings' | 'audit';
 
 const NAV: { group: string; items: { key: SectionKey; label: string; icon: string; subtitle: string }[] }[] = [
@@ -78,6 +81,7 @@ const NAV: { group: string; items: { key: SectionKey; label: string; icon: strin
       { key: 'picks', label: 'Picks', icon: 'locate-outline', subtitle: 'Numbers picked by users' },
       { key: 'dailywinners', label: 'Winners', icon: 'trophy-outline', subtitle: 'Winners and prize credits' },
       { key: 'luckynumbers', label: 'Draw history', icon: 'calendar-outline', subtitle: 'Past winning numbers' },
+      { key: 'games', label: 'Mini games', icon: 'game-controller-outline', subtitle: 'Plays, scores, coins and coin payouts' },
     ],
   },
   {
@@ -119,6 +123,10 @@ const prettyDate = (s: string) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 };
+const shortDay = (s: string) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
 const shortDateTime = (iso?: string) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -154,6 +162,8 @@ export default function AdminConsole() {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [pickDate, setPickDate] = useState(ymd(new Date()));
+  const [exportOpen, setExportOpen] = useState(false);
+  const [dayExporting, setDayExporting] = useState(false);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
   const [winnerFilter, setWinnerFilter] = useState<'all' | 'paid' | 'pending'>('all');
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'approved' | 'paid' | 'rejected'>('pending');
@@ -509,6 +519,38 @@ export default function AdminConsole() {
           </Pressable>
         </View>
 
+        <View style={styles.exportRow}>
+          <Pressable
+            disabled={dayExporting}
+            onPress={async () => {
+              setDayExporting(true);
+              try {
+                const msg = await downloadPicksExcel(api, pickDate, pickDate);
+                if (msg) Alert.alert('Download started', msg);
+              } finally {
+                setDayExporting(false);
+              }
+            }}
+            style={({ pressed }) => [styles.exportBtn, { flex: 1.25 }, pressed && { opacity: 0.8 }]}
+            accessibilityLabel={`Download picks for ${prettyDate(pickDate)} as Excel`}>
+            <View style={styles.exportIcon}>
+              {dayExporting ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name="download" size={19} color="#FFFFFF" />}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.exportTitle}>Download this day</Text>
+              <Text style={styles.exportSub} numberOfLines={1}>{shortDay(pickDate)} · Excel</Text>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => setExportOpen(true)} style={({ pressed }) => [styles.exportBtn, { flex: 1 }, pressed && { opacity: 0.8 }]} accessibilityLabel="Export picks for a date range">
+            <View style={[styles.exportIcon, { backgroundColor: A.indigo }]}><Ionicons name="calendar" size={18} color="#FFFFFF" /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.exportTitle}>Date range</Text>
+              <Text style={styles.exportSub} numberOfLines={1}>Choose dates</Text>
+            </View>
+          </Pressable>
+        </View>
+        <PicksExportSheet visible={exportOpen} onClose={() => setExportOpen(false)} api={api} initialDate={pickDate} />
+
         {loading ? (
           <SkeletonList rows={4} />
         ) : !picks ? (
@@ -772,6 +814,7 @@ export default function AdminConsole() {
         );
       case 'setwinner': return <DrawControl api={api} onChanged={fetchBasics} />;
       case 'results': return <DailyResults api={api} onChanged={fetchBasics} />;
+      case 'games': return <GamesSection api={api} />;
       case 'settings': return <AdminSettings api={api} />;
       case 'audit': return <AuditLog api={api} />;
       case 'activity':
@@ -1012,6 +1055,11 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 
 // ─── styles ───────────────────────────────────────────────
 const styles = StyleSheet.create({
+  exportRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  exportBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#CDEFE0' },
+  exportIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: '#1A8F63', alignItems: 'center', justifyContent: 'center' },
+  exportTitle: { color: A.title, fontSize: 14, fontWeight: '800' },
+  exportSub: { color: A.muted, fontSize: 12, marginTop: 2 },
   page: { flex: 1, backgroundColor: A.page },
 
   header: { paddingHorizontal: 18, paddingBottom: 64, overflow: 'hidden' },

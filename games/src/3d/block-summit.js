@@ -20,7 +20,7 @@
   }
   function spawn() {
     var top = stack[stack.length - 1], n = stack.length, ax = n % 2 ? 'x' : 'z';
-    cur = { x: top.x, z: top.z, w: top.w, d: top.d, ax: ax, dir: 1, age: 0, n: n, sp: Math.min(13, 4 + n * 0.33 + RZ.stage * 0.3), gold: RZ.bonusDue() };
+    cur = { x: top.x, z: top.z, w: top.w, d: top.d, ax: ax, dir: 1, age: 0, n: n, sp: Math.min(14, 4 + n * 0.36 + RZ.lvl * 0.3), gold: RZ.bonusDue() };
     cur[ax] = -RANGE; cur.mesh = box(cur.w, cur.d, n, !!cur.gold);
     if (cur.gold) { coinMesh = RZ3.add(RZ3.coin()); coinMesh.scale.set(0.8, 0.8, 0.8); }
   }
@@ -32,7 +32,7 @@
     init: function () {
       var i, m;
       RZ3.reset({ fov: 36 }); skyStep = 0; sky(0);
-      target = 12 + 3 * RZ.stage; combo = 0; perfects = 0; pieces = []; done = false; camY = 0; coinMesh = null;
+      target = 18 + 4 * RZ.stage; combo = 0; perfects = 0; pieces = []; done = false; camY = 0; coinMesh = null;
       m = box(SIZE, SIZE, 0); m.scale.y = 14; m.position.y = -7.5; m.material.color.set('#3a4a78');   // pedestal
       var ground = new T.Mesh(new T.CylinderGeometry(60, 60, 1, 40), RZ3.own(new T.MeshLambertMaterial({ color: '#3aa866' }))); ground.position.y = -15; RZ3.add(ground);
       for (i = 0; i < 26; i++) { // little city far below, for a sense of height

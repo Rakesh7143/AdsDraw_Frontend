@@ -15,17 +15,17 @@
     init: function () {
       var th = RZ.ROAD_THEMES[THEMES[(RZ.stage - 1) % THEMES.length]], i, L = [];
       var c = [0, 3, -4, 0, 5, -3, 0, 4, -5.5, 2, 0, -4, 5, 0], h = [0, 25, -25, 30, 0, -30, 20, 0, -20, 35, -35, 0, 15, -15];
-      target = 2200 + 300 * RZ.stage;
+      target = 2600 + 300 * RZ.stage;
       for (i = 0; L.length * 170 < target * MPU + 200; i++) L.push([170, c[i % c.length], h[i % h.length]]);
       RZ3.reset({ sky: th.sky, fog: [th.fog, 70, 300], night: !!th.stars, fov: 62 });
       tk = RZ3.Track(L, th, 1); tk.decorate(th.props, 10);
       s = 4; px = 0; speed = MAXS * 0.3; steer = 0; lives = 3; inv = 0; coin = null; near = 0; done = false;
       me = RZ3.add(RZ3.mesh(RZ3.model('bike')));
       cars = [];
-      var gap = Math.max(34, 62 - RZ.stage * 2.2);
+      var gap = Math.max(26, 60 - RZ.lvl * 2.2);
       for (var z = 90; z < tk.len; z += gap * RZ.rnd(0.6, 1.4)) {
-        var col = RZ.pick(COLS), truck = Math.random() < 0.22;
-        cars.push({ s: z, o: RZ.pick([-0.66, 0, 0.66]), sp: MAXS * RZ.rnd(0.3, 0.5), truck: truck, prev: 1, mesh: RZ3.add(RZ3.mesh(truck ? RZ3.model('truck', col[0]) : RZ3.model('car', col[0], col[1]))) });
+        var col = RZ.pick(COLS), truck = Math.random() < Math.min(0.4, 0.2 + RZ.lvl * 0.012);
+        cars.push({ s: z, o: RZ.pick([-0.66, 0, 0.66]), sp: MAXS * RZ.rnd(0.26, 0.52), truck: truck, prev: 1, lane: 0, sw: RZ.rnd(1, 4), weave: Math.random() < Math.min(0.5, RZ.lvl * 0.03), mesh: RZ3.add(RZ3.mesh(truck ? RZ3.model('truck', col[0]) : RZ3.model('car', col[0], col[1]))) });
       }
     },
     update: function (dt) {
@@ -33,12 +33,16 @@
       var W = RZ.W, t = RZ.t, i, c, p = tk.at(s), dir = RZ.ptr.down ? (RZ.ptr.x < W / 2 ? -1 : 1) : 0;
       steer = RZ.lerp(steer, dir, Math.min(1, dt * 10));
       var sp = speed / MAXS, off = Math.abs(px) > 1.02;
-      var cap = MAXS * Math.min(1.12, (0.62 + 0.38 * Math.min(1, t / 45)) * (1 + 0.012 * RZ.stage)) * (off ? 0.4 : 1);
+      var cap = MAXS * Math.min(1.2, (0.68 + 0.32 * Math.min(1, t / 30)) * (1 + 0.012 * RZ.lvl)) * (off ? 0.4 : 1);
       speed = speed < cap ? Math.min(cap, speed + MAXS * 0.2 * dt) : Math.max(cap, speed - MAXS * 1.3 * dt);
       px += steer * dt * 2.6; px -= dt * 2 * sp * sp * p.c * 0.3; px = RZ.clamp(px, -1.9, 1.9);
       s += speed * dt; if (inv > 0) inv -= dt;
       for (i = 0; i < cars.length; i++) {
         c = cars[i]; c.s += c.sp * dt;
+        if (c.weave) { // some drivers change lane as you come up behind them (slowly, so it can be read)
+          if (c.s - s < 150 && c.s - s > 12) { c.sw -= dt; if (c.sw <= 0) { c.sw = RZ.rnd(2.5, 5); c.lane = c.lane === 0 ? RZ.pick([-0.66, 0.66]) : 0; c.go = true; } }
+          if (c.go) c.o = RZ.lerp(c.o, c.lane, Math.min(1, dt * 1.6));
+        }
         var g = c.s - s, dx = Math.abs(c.o - px);
         if (g > 320 || g < -30) continue;
         if (Math.abs(g) < (c.truck ? 4.6 : 3.3) && dx < (c.truck ? 0.34 : 0.28) && inv <= 0) {

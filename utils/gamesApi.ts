@@ -58,6 +58,19 @@ export type GameResult = {
   today: TodayStats;
 };
 
+export type GameHistory = {
+  days: number;
+  /** when the player last cleared this screen; older plays are hidden (not deleted) */
+  cleared_at: string | null;
+  daily: { date: string; plays: number; minutes: number; coins: number }[];
+  games: { slug: string; name: string; plays: number; seconds: number; best_score: number; last_score: number; stage: number; coins: number; recent_scores: number[] }[];
+  totals: {
+    plays: number; seconds: number; goals_met: number; coins_earned: number; coins_converted: number; rupees_converted: number;
+    streak_days: number; best_day: { date: string; plays: number } | null;
+  };
+  recent: { id: string; game: string; game_name: string; stage: number; score: number; duration: number; goal_met: boolean; coins: number; at: string }[];
+};
+
 async function json<T>(res: Response): Promise<T> {
   let data: any = null;
   try {
@@ -69,6 +82,8 @@ async function json<T>(res: Response): Promise<T> {
 
 export const GamesApi = {
   home: async () => json<GamesHome>(await ApiService.get('/api/games/')),
+  history: async (days: 7 | 14 | 30) => json<GameHistory>(await ApiService.get(`/api/games/history/?days=${days}`)),
+  clearHistory: async () => json<{ cleared_at: string }>(await ApiService.post('/api/games/history/clear/', {})),
   start: async (slug: string, mode: 'continue' | 'new') =>
     json<GameStart>(await ApiService.post(`/api/games/${slug}/start/`, { mode })),
   finish: async (session: string, report: PlayReport) =>

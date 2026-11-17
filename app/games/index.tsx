@@ -2,10 +2,11 @@
 // and one place to see every score.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Href, router, useFocusEffect } from 'expo-router';
+import { Href, router, Stack, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import GameIcon from '@/components/games/GameIcon';
 import AppBackground from '@/components/ui/AppBackground';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
@@ -97,6 +98,9 @@ export default function GamesHub() {
 
   return (
     <AppBackground>
+      {/* No open animation here: on Android the app-wide fade_from_bottom transition can get stuck fully
+          transparent when a screen this heavy mounts during it, leaving only the blue window background. */}
+      <Stack.Screen options={{ animation: 'none' }} />
       <ScreenHeader title="Games" subtitle="Play, score and earn coins" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE + 16 }}
@@ -164,7 +168,7 @@ export default function GamesHub() {
                 <LinearGradient colors={g.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
                   <MaterialCommunityIcons name={g.icon as any} size={84} color="rgba(255,255,255,0.16)" style={s.cardGhost} />
                   <View style={s.cardIcon}>
-                    <MaterialCommunityIcons name={g.icon as any} size={26} color="#fff" />
+                    <GameIcon slug={g.slug} size={58} />
                   </View>
                   <Text style={s.cardName} numberOfLines={1}>{g.name}</Text>
                   <Text style={s.cardTag} numberOfLines={2}>{g.tagline}</Text>
@@ -179,7 +183,13 @@ export default function GamesHub() {
         </View>
 
         {/* all scores in one place */}
-        <Text style={s.section}>My scores</Text>
+        <View style={s.sectionRow}>
+          <Text style={[s.section, { marginTop: 0, marginBottom: 0 }]}>My scores</Text>
+          <Pressable onPress={() => router.push('/games/history' as Href)} style={({ pressed }) => [s.historyBtn, pressed && { opacity: 0.75 }]} accessibilityLabel="Open my game history">
+            <MaterialCommunityIcons name="chart-bar" size={15} color="#fff" />
+            <Text style={s.historyText}>History & charts</Text>
+          </Pressable>
+        </View>
         <View style={s.table}>
           <View style={[s.tr, s.thRow]}>
             <Text style={[s.th, { flex: 2.2, textAlign: 'left' }]}>Game</Text>
@@ -193,9 +203,7 @@ export default function GamesHub() {
             return (
               <View key={g.slug} style={[s.tr, i === GAMES.length - 1 && { borderBottomWidth: 0 }]}>
                 <View style={{ flex: 2.2, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <LinearGradient colors={g.colors} style={s.dot}>
-                    <MaterialCommunityIcons name={g.icon as any} size={13} color="#fff" />
-                  </LinearGradient>
+                  <GameIcon slug={g.slug} size={28} />
                   <Text style={s.tdName} numberOfLines={1}>{g.name}</Text>
                 </View>
                 <Text style={[s.td, s.tdStrong]}>{fmt(st?.best_score || 0)}</Text>
@@ -260,11 +268,14 @@ const s = StyleSheet.create({
   errorText: { color: '#FFD0D8', fontWeight: '700', textAlign: 'center' },
 
   section: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 22, marginBottom: 10 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 10 },
+  historyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(79,142,240,0.28)', borderWidth: 1, borderColor: '#4F8EF0' },
+  historyText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   cardWrap: { flexBasis: '47%', flexGrow: 1 },
   card: { borderRadius: 20, padding: 14, minHeight: 168, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   cardGhost: { position: 'absolute', right: -14, top: -8 },
-  cardIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  cardIcon: { width: 58, height: 58, borderRadius: 14, marginBottom: 10, elevation: 6, backgroundColor: 'rgba(0,0,0,0.2)' },
   cardName: { color: '#fff', fontSize: 16, fontWeight: '900' },
   cardTag: { color: 'rgba(255,255,255,0.88)', fontSize: 12, marginTop: 3, lineHeight: 16, minHeight: 32 },
   cardFoot: { flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' },
@@ -278,7 +289,6 @@ const s = StyleSheet.create({
   td: { flex: 1, color: Brand.textSecondary, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
   tdStrong: { color: '#fff', fontWeight: '900' },
   tdName: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  dot: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   histSub: { color: Brand.textMuted, fontSize: 11.5, marginTop: 2 },
   histAmt: { fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] },
   note: { color: Brand.textMuted, fontSize: 12, lineHeight: 17, marginTop: 16 },

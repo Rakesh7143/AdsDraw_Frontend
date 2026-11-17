@@ -30,10 +30,10 @@
       build();
       maxS = road.SL * 60; pos = 0; px = 0; speed = 0; boostT = 0; padCool = 0; prog = 0; steer = 0; coin = null; done = false; rank = 6; hitCool = 0;
       rivals = [];
-      var top = Math.min(0.995, 0.925 + RZ.stage * 0.006); // fastest rival, as a share of your top speed
+      var top = Math.min(1.08, 0.97 + RZ.lvl * 0.006); // fastest rival, as a share of your top speed
       for (var i = 0; i < 5; i++) {
         var z = road.pz + (i + 1) * road.SL * 5;
-        rivals.push({ z: z, prog: z, o: [-0.6, 0.6, 0, -0.6, 0.6][i], base: [-0.6, 0.6, 0, -0.6, 0.6][i], sp: maxS * (top - (4 - i) * 0.022), col: COLS[i], wob: 0.5 + i * 0.23 });
+        rivals.push({ z: z, prog: z, o: [-0.6, 0.6, 0, -0.6, 0.6][i], base: [-0.6, 0.6, 0, -0.6, 0.6][i], sp: maxS * (top - (4 - i) * 0.016), col: COLS[i], wob: 0.5 + i * 0.23 });
       }
     },
     auto: function () { return px > 0.1 ? -1 : px < -0.1 ? 1 : 0; }, // lane-keeping test driver
