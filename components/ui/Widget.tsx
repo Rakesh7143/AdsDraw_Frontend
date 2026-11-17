@@ -53,9 +53,13 @@ export function Widget({ size = 'small', fill, onPress, style, children, accessi
     size === 'small' ? { width: small, height: small } :
     size === 'medium' ? { width: medium, minHeight: small } :
     { width: medium, minHeight: small * 2 + WIDGET_GAP };
+  // Margins belong on the outer (shadow) wrapper. On the inner tile they stretch the wrapper's white
+  // background into a strip under the card instead of leaving a real gap.
+  const { margin, marginTop, marginBottom, marginLeft, marginRight, marginHorizontal, marginVertical, ...inner } = StyleSheet.flatten(style) || {};
+  const outer = { margin, marginTop, marginBottom, marginLeft, marginRight, marginHorizontal, marginVertical };
 
   const body = (
-    <View style={[styles.tile, dims, !fill && styles.whiteTile, style]}>
+    <View style={[styles.tile, dims, !fill && styles.whiteTile, inner]}>
       {fill ? (
         <>
           <LinearGradient colors={WidgetFills[fill]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -74,13 +78,13 @@ export function Widget({ size = 'small', fill, onPress, style, children, accessi
     </View>
   );
 
-  if (!onPress) return <View style={styles.shadow}>{body}</View>;
+  if (!onPress) return <View style={[styles.shadow, outer]}>{body}</View>;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.shadow, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+      style={({ pressed }) => [styles.shadow, outer, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
     >
       {body}
     </Pressable>

@@ -22,6 +22,7 @@ import { BASE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
 import TimeFormatToggle from '@/components/ui/TimeFormatToggle';
 import { useTimeFormat } from '@/utils/timeFormat';
+import { getAppConfig, pickCloseTime } from '@/utils/appConfig';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 const DAILY_AD_LIMIT = 2;
 const TOTAL_NUMBERS = 99;
@@ -76,9 +77,13 @@ export default function PickNumberScreen() {
   const slideAnim = useRef(new Animated.Value(30)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  // ─── COUNTDOWN TO 5:00 PM IST (UI ONLY) ────────────────
+  // ─── COUNTDOWN TO THE RESULT TIME (admin setting, default 5:00 PM IST; UI ONLY) ────
   const [closingTimer, setClosingTimer] = useState({ hours: 0, minutes: 0, seconds: 0 });
   const closingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [closeAt, setCloseAt] = useState({ h: 17, m: 0 });
+  useEffect(() => {
+    getAppConfig().then((c) => { if (c) { const t = pickCloseTime(c); setCloseAt({ h: t.h, m: t.m }); } });
+  }, []);
 
   useEffect(() => {
     const updateClosingTimer = () => {
@@ -87,7 +92,7 @@ export default function PickNumberScreen() {
       const nowIst = new Date(nowIstMs);
 
       const targetIst = new Date(nowIst);
-      targetIst.setUTCHours(17, 0, 0, 0);
+      targetIst.setUTCHours(closeAt.h, closeAt.m, 0, 0);
 
       let targetIstMs = targetIst.getTime();
       if (nowIstMs >= targetIstMs) {
@@ -107,7 +112,7 @@ export default function PickNumberScreen() {
     updateClosingTimer();
     closingInterval.current = setInterval(updateClosingTimer, 1000);
     return () => { if (closingInterval.current) clearInterval(closingInterval.current); };
-  }, []);
+  }, [closeAt.h, closeAt.m]);
 
   // ============ FETCH SCREEN DATA (UNCHANGED) ============
   const fetchData = useCallback(async () => {
@@ -307,7 +312,7 @@ export default function PickNumberScreen() {
             </View>
           </View>
           <Text style={styles.nowClock}>Now {tf.clock(now, true)} IST</Text>
-          <Text style={styles.countdownHint}>Daily selection window: {tf.hour(0)} – {tf.hour(17)} IST</Text>
+          <Text style={styles.countdownHint}>Daily selection window: {tf.hour(0)} – {tf.clock(`${closeAt.h}:${String(closeAt.m).padStart(2, "0")}`)} IST</Text>
         </View>
 
         {/* ===== STATUS CARDS ===== */}

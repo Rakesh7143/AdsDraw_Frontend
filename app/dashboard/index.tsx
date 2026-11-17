@@ -28,6 +28,7 @@ import {
     TestIds,
 } from 'react-native-google-mobile-ads';
 import SpinWheelModal from '../../components/SpinWheelModal';
+import { markAdShown, useAutoAdBlock } from '@/utils/autoInterstitial';
 import AuthService from "../../utils/auth";
 
 import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -44,7 +45,9 @@ import AppLogo, { LogoImage } from '@/components/ui/AppLogo';
 import Avatar from '@/components/ui/Avatar';
 import { AdminConsoleChip } from '@/components/ui/ConsoleSwitch';
 import { switchToAdmin } from '@/utils/consoleMode';
-import { getAppConfig } from '@/utils/appConfig';
+import { getAppConfig, pickCloseTime } from '@/utils/appConfig';
+import EventCarousel, { DashEvent } from '@/components/dashboard/EventBanner';
+import NotificationBell from '@/components/NotificationBell';
 import { useTimeFormat } from '@/utils/timeFormat';
 import TimeFormatToggle from '@/components/ui/TimeFormatToggle';
 import HeroCard from '@/components/dashboard/HeroCard';
@@ -94,7 +97,8 @@ export default function DashboardScreen() {
     const [profilePic, setProfilePic] = useState<string | null>(null);
     const [isAdmin, setIsAdmin] = useState(false);
     const [broadcast, setBroadcast] = useState('');
-    const [resultTime, setResultTime] = useState('17:05'); // HH:MM from admin settings
+    const [resultTime, setResultTime] = useState('17:05'); // HH:MM auto-draw time from admin settings
+    const [closeAt, setCloseAt] = useState({ h: 17, m: 0, hhmm: '17:00' }); // result time (picking closes), admin setting
     const tf = useTimeFormat();
     const [now, setNow] = useState(new Date());
     useEffect(() => {
@@ -105,6 +109,7 @@ export default function DashboardScreen() {
         getAppConfig(true).then((c) => {
             setBroadcast(c?.broadcast || '');
             if (c?.rules?.auto_draw_time) setResultTime(c.rules.auto_draw_time);
+            if (c) setCloseAt(pickCloseTime(c));
         });
     }, []);
     const [walletBalance, setWalletBalance] = useState<number>(0);
@@ -130,6 +135,8 @@ export default function DashboardScreen() {
     const [canWatchAd, setCanWatchAd] = useState(true);
     const [adLimitModalVisible, setAdLimitModalVisible] = useState(false);
     const [checkingAdLimit, setCheckingAdLimit] = useState(false);
+    // user is starting a rewarded ad: don't let the timed interstitial jump in front of it
+    useAutoAdBlock('rewarded-ad', checkingAdLimit || loadingAd || pendingShow);
     const [dailyLimit, setDailyLimit] = useState(2);
     const [extraPicksRemaining, setExtraPicksRemaining] = useState(0);
     const [extraAdsRequired, setExtraAdsRequired] = useState(0);
@@ -202,7 +209,7 @@ export default function DashboardScreen() {
             const now = new Date();
 
             const target = new Date();
-            target.setHours(17, 0, 0, 0);
+            target.setHours(closeAt.h, closeAt.m, 0, 0);
 
             if (now >= target) {
                 target.setDate(target.getDate() + 1);
@@ -224,7 +231,7 @@ export default function DashboardScreen() {
         updateClosingTimer();
         closingInterval.current = setInterval(updateClosingTimer, 1000);
         return () => { if (closingInterval.current) clearInterval(closingInterval.current); };
-    }, []);
+    }, [closeAt.h, closeAt.m]);
 
     // ─── ALL ORIGINAL FETCH / BUSINESS LOGIC (UNCHANGED) ─────────────────────
     const fetchDashboardData = useCallback(async () => {
@@ -338,11 +345,32 @@ export default function DashboardScreen() {
         if (data.show_popup) { setWinnerAnnouncement(data); setWinnerPopupVisible(true); }
     };
 
+    // ─── EVENTS (admin-made banners, live between start and end time) ────────
+    const [events, setEvents] = useState<DashEvent[]>([]);
+    const fetchEvents = useCallback(async () => {
+        try {
+            const r = await ApiService.get('/api/events/');
+            if (r.ok) setEvents((await r.json()).events || []);
+        } catch {
+            /* banner is optional */
+        }
+    }, []);
+    useEffect(() => {
+        fetchEvents();
+        const t = setInterval(fetchEvents, 5 * 60_000); // pick up newly started events
+        return () => clearInterval(t);
+    }, [fetchEvents]);
+    const openEvent = useCallback((e: DashEvent) => {
+        const routes: Record<string, string> = { draw: '/draw', games: '/games', wallet: '/wallet', referral: '/referral', winners: '/winners' };
+        if (e.cta_target === 'spin') setSpinModalVisible(true);
+        else if (e.cta_target && routes[e.cta_target]) router.push(routes[e.cta_target] as any);
+    }, []);
+
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
-        await fetchDashboardData();
+        await Promise.all([fetchDashboardData(), fetchEvents()]);
         setRefreshing(false);
-    }, [fetchDashboardData]);
+    }, [fetchDashboardData, fetchEvents]);
 
     // ─── ADMOB: handle reward earned → record on backend ──────────────────────
     const handleAdComplete = useCallback(async () => {
@@ -407,6 +435,12 @@ export default function DashboardScreen() {
             }
         );
 
+        // a rewarded ad counts as "an ad shown": the timed interstitial waits a full interval after it
+        const unsubOpened = rewarded.addAdEventListener(
+            AdEventType.OPENED,
+            () => markAdShown()
+        );
+
         const unsubClosed = rewarded.addAdEventListener(
             AdEventType.CLOSED,
             () => {
@@ -442,6 +476,7 @@ export default function DashboardScreen() {
         return () => {
             unsubLoaded();
             unsubEarned();
+            unsubOpened();
             unsubClosed();
             unsubError();
         };
@@ -532,7 +567,7 @@ export default function DashboardScreen() {
     }
 
     // ─── MAIN RENDER ──────────────────────────────────────────────────────────
-    const windowProgress = Math.min(1, Math.max(0, 1 - (closingTimer.hours * 3600 + closingTimer.minutes * 60 + closingTimer.seconds) / (17 * 3600)));
+    const windowProgress = Math.min(1, Math.max(0, 1 - (closingTimer.hours * 3600 + closingTimer.minutes * 60 + closingTimer.seconds) / Math.max(1, closeAt.h * 3600 + closeAt.m * 60)));
     return (
         <AppBackground>
             <ScrollView
@@ -558,6 +593,7 @@ export default function DashboardScreen() {
 
                     <View style={s.headerRight}>
                         {isAdmin ? <View style={{ marginRight: 8 }}><AdminConsoleChip /></View> : null}
+                        <NotificationBell color={T.textSec} style={[s.headerIconBtn, { marginRight: 8 }]} />
                         <TouchableOpacity style={s.headerIconBtn} onPress={() => router.push("/settings" as Href)} accessibilityLabel="Settings">
                             <Feather name="settings" size={19} color={T.textSec} />
                         </TouchableOpacity>
@@ -586,6 +622,12 @@ export default function DashboardScreen() {
                             />
                         </Reveal>
 
+                        {events.length ? (
+                            <Reveal delay={60}>
+                                <EventCarousel events={events} onOpen={openEvent} />
+                            </Reveal>
+                        ) : null}
+
                         {broadcast ? (
                             <Reveal delay={80}>
                                 <View style={s.broadcast}>
@@ -601,8 +643,8 @@ export default function DashboardScreen() {
                                 adsNeeded={Number(dailyLimit) || 0}
                                 pick={todayPick}
                                 resultTime={tf.clock(resultTime)}
-                                picking={new Date().getHours() < 17}
-                                closeLabel={tf.hour(17)}
+                                picking={new Date().getHours() * 60 + new Date().getMinutes() < closeAt.h * 60 + closeAt.m}
+                                closeLabel={tf.clock(closeAt.hhmm)}
                                 onAds={checkAdLimit}
                                 onPick={() => router.push("/draw")}
                                 onResult={() => router.push("/winners")}
@@ -610,7 +652,7 @@ export default function DashboardScreen() {
                         </Reveal>
 
                         {/* Countdown — medium widget */}
-                        <Widget size="medium" fill="emerald" style={{ marginBottom: WIDGET_GAP }}>
+                        <Widget size="medium" fill="emerald" style={{ marginBottom: WIDGET_GAP + 6 }}>
                             <WidgetHeader
                                 icon={<Feather name="clock" size={13} color="rgba(255,255,255,0.92)" />}
                                 label="Selection closes in"
@@ -624,7 +666,7 @@ export default function DashboardScreen() {
                                         <Text style={s.timerSec}>:{String(closingTimer.seconds).padStart(2, "0")}</Text>
                                     </Text>
                                     <Text style={s.timerHint}>Now {tf.clock(now, true)} IST</Text>
-                                    <Text style={s.timerHint}>Picking {tf.hour(0)} – {tf.hour(17)}</Text>
+                                    <Text style={s.timerHint}>Picking {tf.hour(0)} – {tf.clock(closeAt.hhmm)}</Text>
                                 </View>
                                 <ProgressRing
                                     progress={windowProgress}
@@ -725,6 +767,22 @@ export default function DashboardScreen() {
                         )}
 
                         {/* Home-screen style app icons */}
+                        {/* mini games entry */}
+                        <Pressable onPress={() => router.push("/games" as Href)} accessibilityLabel="Play games and earn coins"
+                            style={({ pressed }) => [{ marginBottom: 18, borderRadius: 20, overflow: "hidden" }, pressed && { opacity: 0.9 }]}>
+                            <LinearGradient colors={["#7C3AED", "#F47A1C"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
+                                <View style={{ width: 52, height: 52, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.22)", alignItems: "center", justifyContent: "center" }}>
+                                    <MaterialCommunityIcons name="gamepad-variant" size={30} color="#fff" />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: "#fff", fontSize: 17, fontWeight: "900" }}>Play games, earn coins</Text>
+                                    <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 12.5, marginTop: 2 }}>7 games · 1000 coins = ₹10 in your wallet</Text>
+                                </View>
+                                <Feather name="chevron-right" size={22} color="#fff" />
+                            </LinearGradient>
+                        </Pressable>
+
                         <SectionLabel title="Quick actions" />
                         <View style={s.iconGrid}>
                             <AppIconTile fill="gold" label="Watch ads" onPress={checkAdLimit}

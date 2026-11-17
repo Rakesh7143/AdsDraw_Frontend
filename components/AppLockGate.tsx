@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LogoImage } from '@/components/ui/AppLogo';
+import { useAutoAdBlock } from '@/utils/autoInterstitial';
 
 const KEY = 'app_lock_enabled';
 
@@ -55,6 +56,8 @@ export default function AppLockGate({ children }: { children: React.ReactNode })
   const [locked, setLocked] = useState(false);
   const [checking, setChecking] = useState(true);
   const backgroundAt = useRef<number | null>(null);
+  // no auto ad on top of the lock screen; it shows after unlock if due
+  useAutoAdBlock('app-lock', locked || checking);
 
   const unlock = useCallback(async () => {
     const LocalAuthentication = biometrics();

@@ -25,6 +25,7 @@ import AppBackground from '@/components/ui/AppBackground';
 import AppLogo from '@/components/ui/AppLogo';
 import PasswordField from '@/components/ui/PasswordField';
 import { Brand } from '@/constants/brand';
+import { useAppVersion } from '@/utils/appConfig';
 
 // 🎨 PREMIUM DARK THEME (same as other screens)
 const Theme = {
@@ -52,6 +53,7 @@ const Theme = {
 
 export default function LoginScreen() {
   // Form state
+  const version = useAppVersion(); // admin-set display version, else the installed one
   const [loginInput, setLoginInput] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -281,7 +283,7 @@ export default function LoginScreen() {
         </View>
 
         {/* Version */}
-        <Text style={styles.versionText}>Version 1.0.3</Text>
+        <Text style={styles.versionText}>Version {version}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
     </AppBackground>

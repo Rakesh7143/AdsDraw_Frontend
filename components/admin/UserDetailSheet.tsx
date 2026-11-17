@@ -80,9 +80,15 @@ export default function UserDetailSheet({ visible, userId, onClose, api, onChang
 
   const toggleBlock = () => {
     const blocking = user.is_active;
+    if (!blocking && user.can_unblock === false) {
+      Alert.alert('Can’t unblock', `Only @${user.blocked_by?.username}, who blocked this user, can unblock them.`);
+      return;
+    }
     Alert.alert(
       blocking ? 'Block user' : 'Unblock user',
-      blocking ? `${user.username} will be signed out and can’t log in until unblocked.` : `${user.username} will be able to log in again.`,
+      blocking
+        ? `${user.username} will be signed out and can’t log in until unblocked. Only you will be able to unblock them.`
+        : `${user.username} will be able to log in again.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -188,11 +194,23 @@ export default function UserDetailSheet({ visible, userId, onClose, api, onChang
                 tone={user.is_active ? A.red : A.green}
                 onPress={toggleBlock}
                 busy={busy === 'block'}
-                disabled={protectedUser}
+                disabled={protectedUser || (!user.is_active && user.can_unblock === false)}
               />
               <Action icon="trash-bin-outline" label="Clear" tone={A.purple} onPress={() => setClearOpen(true)} />
               <Action icon="trash-outline" label="Delete" tone={A.red} onPress={remove} busy={busy === 'delete'} disabled={protectedUser || user.is_staff} />
             </View>
+
+            {!user.is_active ? (
+              <View style={styles.blockedNote}>
+                <Ionicons name={user.can_unblock === false ? 'lock-closed' : 'ban'} size={16} color={A.red} />
+                <Text style={styles.blockedText}>
+                  {user.blocked_by
+                    ? `Blocked by @${user.blocked_by.username}${user.blocked_at ? ` · ${timeAgo(user.blocked_at)}` : ''}. `
+                    : 'Blocked. '}
+                  {user.can_unblock === false ? 'Only that admin can unblock this user.' : 'You can unblock this user.'}
+                </Text>
+              </View>
+            ) : null}
 
             {/* contact */}
             <Text style={styles.group}>ACCOUNT</Text>
@@ -334,6 +352,8 @@ function InfoRow({ icon, label, value, onCopy, last, chevron }: { icon: string; 
 }
 
 const styles = StyleSheet.create({
+  blockedNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: 'rgba(245,54,92,0.08)', borderWidth: 1, borderColor: 'rgba(245,54,92,0.2)' },
+  blockedText: { flex: 1, color: '#B42340', fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
   hero: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 20, overflow: 'hidden' },
   circle: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' },
   heroBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 36 },

@@ -12,6 +12,7 @@ export const TAB_BAR_SPACE = 120;
 const SHOW_ON = ['/dashboard', '/draw', '/winners', '/wallet', '/referral', '/settings'];
 
 export function isTabBarVisible(path: string) {
+  if (path === '/games') return true; // the games hub only, never a running game
   return SHOW_ON.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
