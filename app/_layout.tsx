@@ -5,11 +5,16 @@ import { StatusBar } from 'expo-status-bar';
 import { LogBox } from 'react-native';
 
 import AppLockGate from '@/components/AppLockGate';
+import AuthGuard from '@/components/AuthGuard';
 import AutoInterstitialController from '@/components/AutoInterstitialController';
 import PresenceTracker from '@/components/PresenceTracker';
 import UserTabBar from '@/components/UserTabBar';
 import { Brand } from '@/constants/brand';
 import { initMobileAds } from '@/utils/autoInterstitial';
+import { installFriendlyFetch } from '@/utils/friendlyError';
+
+// Before any screen makes a request: no raw network / server errors ever reach the user.
+installFriendlyFetch();
 
 // Dev-only noise: Expo's dev tools try to keep the screen awake and Android refuses
 // when the app reloads in the background. Harmless, and absent in release builds.
@@ -31,6 +36,8 @@ export default function RootLayout() {
         }}
       />
       <UserTabBar />
+      {/* after the tab bar so its cover hides that too */}
+      <AuthGuard />
       <AutoInterstitialController />
       <PresenceTracker />
     </AppLockGate>

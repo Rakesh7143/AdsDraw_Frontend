@@ -8,6 +8,7 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { DateField, daysBetween, Preset, PRESETS, ymd } from './DateControls';
 import Sheet, { AdminApi } from './Sheet';
 import { A, Btn } from './ui';
+import { friendlyError } from '@/utils/friendlyError';
 
 /**
  * Ask the server for a one-time link and open it in the browser, which saves the .xlsx.
@@ -78,7 +79,7 @@ export default function PicksExportSheet({ visible, onClose, api, initialDate }:
       const msg = await downloadPicksExcel(api, from, to);
       if (msg) setLast(msg);
     } catch (e: any) {
-      Alert.alert('Could not export', e?.message || 'Check your connection and try again.');
+      Alert.alert('Could not export', friendlyError(e, 'Please try again.'));
     } finally {
       setBusy(false);
     }

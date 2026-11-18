@@ -1,5 +1,4 @@
 // app/settings/password.tsx — change password
-import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +12,7 @@ import ScreenHeader from '@/components/ui/ScreenHeader';
 import { Card } from '@/constants/brand';
 import ApiService from '@/utils/api';
 import TokenStorage from '@/utils/token';
+import { goBack } from '@/utils/navigation';
 
 export default function ChangePasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -40,7 +40,7 @@ export default function ChangePasswordScreen() {
         return;
       }
       await TokenStorage.saveTokens(data.access, data.refresh); // stay signed in on this phone
-      Alert.alert('Password changed', logoutOthers ? 'Other devices have been signed out.' : 'Your password was updated.', [{ text: 'OK', onPress: () => router.back() }]);
+      Alert.alert('Password changed', logoutOthers ? 'Other devices have been signed out.' : 'Your password was updated.', [{ text: 'OK', onPress: () => goBack('/settings') }]);
     } catch {
       setErrors({ general: 'Network error' });
     } finally {

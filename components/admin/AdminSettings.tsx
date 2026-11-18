@@ -15,6 +15,7 @@ const GROUPS: { key: string; title: string; icon: string; tone: any; subtitle: s
   { key: 'storage', title: 'Storage & clean-up', icon: 'server-outline', tone: 'info', subtitle: 'Automatic removal of old history' },
   { key: 'payouts', title: 'Payouts', icon: 'card-outline', tone: 'success', subtitle: 'Withdrawal rules shown to users' },
   { key: 'rewards', title: 'Rewards & referrals', icon: 'gift-outline', tone: 'warning', subtitle: 'Ads and referral bonuses' },
+  { key: 'protection', title: 'Attack protection', icon: 'shield-checkmark-outline', tone: 'danger', subtitle: 'Login lock-out, flood limits, CrowdSec, IP lists · applies within a minute' },
   { key: 'security', title: 'Anti-fraud', icon: 'shield-outline', tone: 'danger', subtitle: 'Sign-up limits per device' },
   { key: 'app', title: 'App control', icon: 'phone-portrait-outline', tone: 'info', subtitle: 'Maintenance, announcement, forced update' },
   { key: 'company', title: 'Company & support', icon: 'business-outline', tone: 'default', subtitle: 'Shown on About and Help' },
@@ -135,11 +136,15 @@ export default function AdminSettings({ api }: { api: AdminApi }) {
   const [draft, setDraft] = useState<Record<string, any>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [crowdsec, setCrowdsec] = useState<{ configured: boolean; reachable: boolean } | null>(null);
+  const [adSsv, setAdSsv] = useState<{ last_received: string | null; last_24h: number } | null>(null);
 
   const load = useCallback(async () => {
     const r = await api('/api/admin/settings/');
     if (r.ok) {
       setItems(r.data.settings);
+      setCrowdsec(r.data.crowdsec || null);
+      setAdSsv(r.data.ad_ssv || null);
       setDraft({});
     }
   }, [api]);
@@ -158,7 +163,7 @@ export default function AdminSettings({ api }: { api: AdminApi }) {
   const count = Object.keys(changed).length;
 
   const save = () => {
-    const risky = ['MAINTENANCE_MODE', 'WINNER_SHARE_PERCENT', 'MIN_APP_VERSION', 'AUTO_ADS_ENABLED', 'AUTO_AD_INTERVAL_MINUTES', 'GAME_DAILY_COIN_CAP', 'DATA_RETENTION_DAYS', 'DATA_RETENTION_CATEGORIES', 'APP_VERSION_NAME', ...TIMING_KEYS].filter((k) => k in changed);
+    const risky = ['MAINTENANCE_MODE', 'WINNER_SHARE_PERCENT', 'MIN_APP_VERSION', 'AUTO_ADS_ENABLED', 'AUTO_AD_INTERVAL_MINUTES', 'GAME_DAILY_COIN_CAP', 'DATA_RETENTION_DAYS', 'DATA_RETENTION_CATEGORIES', 'APP_VERSION_NAME', 'LOGIN_LOCKOUT_ENABLED', 'FLOOD_LIMIT_ENABLED', 'FLOOD_API_PER_MINUTE', 'FLOOD_SIGNIN_PER_MINUTE', 'CROWDSEC_BLOCKING', 'BLOCKED_IPS', 'ADS_REQUIRE_SERVER_CHECK', ...TIMING_KEYS].filter((k) => k in changed);
     const timing = TIMING_KEYS.some((k) => k in changed);
     const doSave = async () => {
       setSaving(true);
@@ -175,7 +180,7 @@ export default function AdminSettings({ api }: { api: AdminApi }) {
       }
     };
     if (risky.length) {
-      const names = risky.filter((k) => !TIMING_KEYS.includes(k));
+      const names = risky.filter((k) => !TIMING_KEYS.includes(k)).map((k) => items?.find((it) => it.key === k)?.label || k);
       if (timing) names.unshift('draw timing (result & auto-announce time)');
       Alert.alert('Confirm changes', `These affect all users immediately: ${names.join(', ')}. Continue?`, [
         { text: 'Cancel', style: 'cancel' },
@@ -201,6 +206,30 @@ export default function AdminSettings({ api }: { api: AdminApi }) {
           {g.key === 'draw' ? <DrawTimingCard rows={all} draft={draft} setDraft={setDraft} changed={changed} errors={errors} /> : null}
           <AdminCard style={{ marginBottom: 14 }}>
             <CardHeader icon={g.icon} tone={g.tone} title={g.title} subtitle={g.subtitle} />
+            {g.key === 'security' && adSsv ? (
+              <View style={[styles.status, { backgroundColor: adSsv.last_24h ? 'rgba(45,206,137,0.12)' : 'rgba(251,99,64,0.1)' }]}>
+                <Ionicons name={adSsv.last_24h ? 'checkmark-circle' : 'alert-circle'} size={15} color={adSsv.last_24h ? A.greenDark : A.orange} />
+                <Text style={styles.statusText}>
+                  {adSsv.last_24h
+                    ? `Google ad confirmations are arriving: ${adSsv.last_24h} in the last 24 h (latest ${new Date(adSsv.last_received as string).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}). Safe to switch on “Only reward ads Google confirms”.`
+                    : adSsv.last_received
+                      ? 'No Google ad confirmations in the last 24 h. Check the callback URL in AdMob before switching on “Only reward ads Google confirms”.'
+                      : 'No Google ad confirmations received yet. Set the callback URL in AdMob first (SECURITY_SETUP.md), or every rewarded ad will wait forever.'}
+                </Text>
+              </View>
+            ) : null}
+            {g.key === 'protection' && crowdsec ? (
+              <View style={[styles.status, { backgroundColor: crowdsec.reachable ? 'rgba(45,206,137,0.12)' : 'rgba(251,99,64,0.1)' }]}>
+                <Ionicons name={crowdsec.reachable ? 'checkmark-circle' : 'alert-circle'} size={15} color={crowdsec.reachable ? A.greenDark : A.orange} />
+                <Text style={styles.statusText}>
+                  {crowdsec.reachable
+                    ? 'CrowdSec is connected. Switch on blocking below to refuse the IPs it bans.'
+                    : crowdsec.configured
+                      ? 'CrowdSec is set up on the server but not answering. Nobody is blocked by it until it is back.'
+                      : 'CrowdSec is not set up on the server yet, so its switch has no effect (see SECURITY_SETUP.md).'}
+                </Text>
+              </View>
+            ) : null}
             {rows.map((it, i) => {
               const value = it.key in draft ? draft[it.key] : it.value;
               const dirty = it.key in changed;
@@ -218,8 +247,10 @@ export default function AdminSettings({ api }: { api: AdminApi }) {
                         value={String(value ?? '')}
                         onChangeText={(t) => setDraft((d) => ({ ...d, [it.key]: t }))}
                         keyboardType={it.type === 'int' || it.type === 'decimal' ? 'decimal-pad' : 'default'}
-                        multiline={it.type === 'str' && (it.max || 0) > 100}
-                        placeholder={it.type === 'str' ? 'Not set' : ''}
+                        multiline={it.type === 'iplist' || (it.type === 'str' && (it.max || 0) > 100)}
+                        autoCapitalize={it.type === 'iplist' ? 'none' : undefined}
+                        autoCorrect={it.type === 'iplist' ? false : undefined}
+                        placeholder={it.type === 'iplist' ? 'None (e.g. 203.0.113.7, 10.0.0.0/8)' : it.type === 'str' ? 'Not set' : ''}
                         placeholderTextColor="#ADB5BD"
                         style={[styles.input, dirty && { borderColor: A.indigo, backgroundColor: '#FFFFFF' }, !!err && { borderColor: A.red }]}
                       />
@@ -263,6 +294,8 @@ const styles = StyleSheet.create({
   input: { marginTop: 8, borderWidth: 1, borderColor: A.border, backgroundColor: A.soft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, color: A.title, fontSize: 14.5 },
   err: { color: A.red, fontSize: 12, marginTop: 4, fontWeight: '600' },
   saveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, shadowColor: '#32325D', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  status: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 10, marginTop: 4, marginBottom: 4 },
+  statusText: { flex: 1, color: A.text, fontSize: 12, lineHeight: 17, fontWeight: '600' },
   saveNote: { flex: 1, color: A.text, fontSize: 12.5, fontWeight: '700' },
 
   adBlock: { paddingVertical: 14 },

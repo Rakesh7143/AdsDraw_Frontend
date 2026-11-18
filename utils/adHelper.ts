@@ -1,6 +1,7 @@
 import AuthService from './auth';
 
 import { BASE_URL } from '@/constants/config';
+import { statusMessage } from '@/utils/friendlyError';
 
 export const AdHelper = {
     /**
@@ -24,7 +25,7 @@ export const AdHelper = {
             });
 
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error(statusMessage(response.status));
             }
 
             return await response.json();
@@ -59,7 +60,7 @@ export const AdHelper = {
             });
 
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error(statusMessage(response.status));
             }
 
             return await response.json();
@@ -90,7 +91,7 @@ export const AdHelper = {
             });
 
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error(statusMessage(response.status));
             }
 
             return await response.json();
@@ -121,7 +122,7 @@ export const AdHelper = {
             });
 
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error(statusMessage(response.status));
             }
 
             return await response.json();

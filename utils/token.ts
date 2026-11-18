@@ -4,7 +4,28 @@ const ACCESS_TOKEN_KEY = "accessToken";
 const REFRESH_TOKEN_KEY = "refreshToken";
 const LOGIN_TIME_KEY = "loginTimestamp";
 
+type Listener = () => void;
+
 class TokenStorage {
+  private clearedListeners = new Set<Listener>();
+
+  private savedListeners = new Set<Listener>();
+
+  /** Called whenever the saved login is removed. Returns an unsubscribe function. */
+  onCleared(listener: Listener) {
+    this.clearedListeners.add(listener);
+    return () => {
+      this.clearedListeners.delete(listener);
+    };
+  }
+
+  /** Called whenever a new login is saved. Returns an unsubscribe function. */
+  onSaved(listener: Listener) {
+    this.savedListeners.add(listener);
+    return () => {
+      this.savedListeners.delete(listener);
+    };
+  }
 
   async saveTokens(accessToken: string, refreshToken: string) {
     await Promise.all([
@@ -21,6 +42,11 @@ class TokenStorage {
         Date.now().toString()
       ),
     ]);
+    this.savedListeners.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
   }
 
   async getAccessToken(): Promise<string | null> {
@@ -61,6 +87,11 @@ class TokenStorage {
         LOGIN_TIME_KEY
       ),
     ]);
+    this.clearedListeners.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
   }
 
   async hasRefreshToken() {

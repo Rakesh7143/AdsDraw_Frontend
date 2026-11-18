@@ -26,6 +26,7 @@ import AppBackground from '@/components/ui/AppBackground';
 import AppLogo from '@/components/ui/AppLogo';
 import PasswordField, { passwordRules } from '@/components/ui/PasswordField';
 import { Brand } from '@/constants/brand';
+import { goBack } from '@/utils/navigation';
 
 // -----------------------------
 // 🎨 PREMIUM DARK THEME
@@ -505,7 +506,7 @@ export default function RegisterScreen() {
             </>
           )}
 
-          <TouchableOpacity onPress={() => router.back()} style={styles.footer}>
+          <TouchableOpacity onPress={() => goBack('/auth/login')} style={styles.footer}>
             <Text style={styles.footerText}>
               Already have an account?{" "}
               <Text style={styles.linkText}>Login here</Text>

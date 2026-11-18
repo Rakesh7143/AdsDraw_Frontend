@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { passwordRules } from '@/components/ui/PasswordField';
+import AuthService from '@/utils/auth';
+import { resetStackTo } from '@/utils/consoleMode';
 import TokenStorage from '@/utils/token';
 import Sheet, { AdminApi } from './Sheet';
 import { A, AdminCard, Badge, Btn, EmptyState, Initials, SectionLabel, SkeletonList } from './ui';
@@ -31,6 +33,7 @@ export default function AdminsSection({ api }: { api: AdminApi }) {
   const [error, setError] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,6 +81,10 @@ export default function AdminsSection({ api }: { api: AdminApi }) {
                 <Ionicons name="key" size={16} color="#3A4FB8" />
                 <Text style={s.meBtnText}>Change my password</Text>
               </Pressable>
+              <Pressable onPress={() => setDelOpen(true)} hitSlop={6} style={({ pressed }) => [s.meDelete, pressed && { opacity: 0.7 }]}>
+                <Ionicons name="trash-outline" size={14} color="rgba(255,255,255,0.85)" />
+                <Text style={s.meDeleteText}>Delete my admin account</Text>
+              </Pressable>
             </LinearGradient>
           ) : null}
 
@@ -124,6 +131,7 @@ export default function AdminsSection({ api }: { api: AdminApi }) {
             </View>
             <Rule text="Only you can change your password, and you need your current password to do it." />
             <Rule text="No admin can reset, edit, block, clear or delete another admin’s account." />
+            <Rule text="You can delete your own admin account with your password. The last admin can’t, so the console always has one." />
             <Rule text="Adding an admin needs your own password. The new admin should change the starting password after signing in." />
             <Rule text="A user blocked by an admin can only be unblocked by that same admin." />
             <Rule text="Admins don’t appear in Users or Activity." last />
@@ -134,6 +142,7 @@ export default function AdminsSection({ api }: { api: AdminApi }) {
 
       <AddAdminSheet visible={addOpen} api={api} onClose={() => setAddOpen(false)} onAdded={load} />
       <MyPasswordSheet visible={pwOpen} api={api} onClose={() => setPwOpen(false)} />
+      <DeleteMeSheet visible={delOpen} api={api} onClose={() => setDelOpen(false)} onlyAdmin={others.length === 0} />
     </>
   );
 }
@@ -249,6 +258,65 @@ function MyPasswordSheet({ visible, api, onClose }: { visible: boolean; api: Adm
           <Switch value={logoutOthers} onValueChange={setLogoutOthers} trackColor={{ true: A.indigo, false: '#DEE2E6' }} thumbColor="#FFFFFF" />
         </View>
       </AdminCard>
+    </Sheet>
+  );
+}
+
+// ── delete my admin account ───────────────────────────────
+function DeleteMeSheet({ visible, api, onClose, onlyAdmin }: { visible: boolean; api: AdminApi; onClose: () => void; onlyAdmin: boolean }) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setPassword(''); setConfirm(''); setErrors({});
+    }
+  }, [visible]);
+
+  const ready = !!password && confirm.trim().toUpperCase() === 'DELETE';
+
+  const remove = async () => {
+    setBusy(true);
+    setErrors({});
+    const r = await api('/api/admin/admins/me/delete/', { method: 'POST', body: JSON.stringify({ password, confirm }) });
+    setBusy(false);
+    if (!r.ok) {
+      const fe = fieldErrors(r.data?.errors);
+      setErrors(fe);
+      if (!Object.keys(fe).length) Alert.alert('Not deleted', r.data?.error || 'Please try again.');
+      return;
+    }
+    onClose();
+    await AuthService.logout();
+    Alert.alert('Admin account deleted', 'Your admin account has been deleted and you have been signed out.');
+    resetStackTo('/auth/login');
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="Delete my admin account"
+      subtitle="This can’t be undone"
+      tall={false}
+      footer={<Btn title="Delete my account" icon="trash-outline" tone="danger" onPress={remove} loading={busy} disabled={!ready || onlyAdmin} />}
+    >
+      <View style={s.warn}>
+        <Ionicons name="warning" size={16} color={A.orange} />
+        <Text style={s.warnText}>
+          {onlyAdmin
+            ? 'You’re the only admin. Add another admin first, then you can delete your account.'
+            : 'You’ll be signed out everywhere and can’t sign in again. Your name, email and photo are removed; the audit log keeps a record that you did this. Users you blocked stay blocked, and any admin can unblock them.'}
+        </Text>
+      </View>
+      {onlyAdmin ? null : (
+        <AdminCard style={{ marginTop: 14 }}>
+          <PasswordInput label="Your password" value={password} onChange={setPassword} error={errors.password} placeholder="Your admin password" />
+          <Field label="Type DELETE to confirm" icon="alert-circle-outline" value={confirm} onChangeText={setConfirm} error={errors.confirm} autoCapitalize="characters" autoCorrect={false} />
+        </AdminCard>
+      )}
     </Sheet>
   );
 }
@@ -369,6 +437,8 @@ const s = StyleSheet.create({
   meSub: { color: 'rgba(255,255,255,0.78)', fontSize: 12.5, marginTop: 1 },
   meBtn: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, backgroundColor: '#FFFFFF' },
   meBtnText: { color: '#3A4FB8', fontSize: 14, fontWeight: '900' },
+  meDelete: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 },
+  meDeleteText: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5, fontWeight: '700', textDecorationLine: 'underline' },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14 },
   divider: { borderBottomWidth: 1, borderBottomColor: A.divider },

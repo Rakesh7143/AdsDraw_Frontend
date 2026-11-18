@@ -1,10 +1,10 @@
 // app/terms.tsx
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SUPPORT_EMAIL, WEBSITE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
+import { goBack } from '@/utils/navigation';
 
 // ─── DESIGN TOKENS (reuse your existing ones) ──────────────
 const T = {
@@ -29,7 +29,7 @@ export default function TermsScreen() {
     <View style={styles.container}>
       {/* ─── HEADER ───────────────────────────────────────── */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => goBack('/')}>
           <Feather name="arrow-left" size={22} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Terms &amp; Conditions</Text>

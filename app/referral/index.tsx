@@ -16,6 +16,7 @@ import ScreenHeader from '@/components/ui/ScreenHeader';
 import { Brand, Card, IconShape, IconTone } from '@/constants/brand';
 import { WEBSITE_URL } from '@/constants/config';
 import ApiService from '../../utils/api';
+import { resetToLogin } from '@/utils/navigation';
 
 // Mirrors backend settings.REFERRAL_* values
 const SIGNUP_BONUS = 10;
@@ -75,7 +76,7 @@ export default function ReferralScreen() {
             if (lbData?.success) setLeaderboard(lbData.leaderboard || []);
         } catch (err: any) {
             if (err?.message === 'SESSION_EXPIRED') {
-                router.replace('/auth/login');
+                resetToLogin();
                 return;
             }
             if (mounted.current) setError('Network error – please check your connection.');

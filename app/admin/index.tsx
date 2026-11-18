@@ -64,6 +64,7 @@ import { BASE_URL } from '@/constants/config';
 import AuthService from '@/utils/auth';
 import { rememberConsole, switchToUser } from '@/utils/consoleMode';
 import { formatDateTime, getTimeFormatNow, useTimeFormat } from '@/utils/timeFormat';
+import { resetToLogin } from '@/utils/navigation';
 
 type SectionKey =
   | 'stats' | 'live' | 'games' | 'setwinner' | 'picks' | 'dailywinners' | 'luckynumbers'
@@ -194,7 +195,7 @@ export default function AdminConsole() {
     const token = await AuthService.getValidAccessToken();
     if (!token) {
       await AuthService.logout();
-      router.replace('/auth/login');
+      resetToLogin();
       return null;
     }
     return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
@@ -349,7 +350,7 @@ export default function AdminConsole() {
             }
           } catch {}
           await AuthService.logout();
-          router.replace('/auth/login');
+          resetToLogin();
         },
       },
     ]);

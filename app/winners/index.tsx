@@ -2,7 +2,6 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import AuthService from '../../utils/auth';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +19,7 @@ import ApiService from '../../utils/api';
 import { BASE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
+import { resetToLogin, goBack } from '@/utils/navigation';
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {
@@ -75,7 +75,7 @@ export default function WinnersScreen() {
 
     if (!token) {
       await AuthService.logout();
-      router.replace('/auth/login');
+      resetToLogin();
       return null;
     }
 
@@ -106,7 +106,7 @@ export default function WinnersScreen() {
       }
     } catch (err: any) {
       if (err?.message === 'SESSION_EXPIRED') {
-        router.replace('/auth/login');
+        resetToLogin();
         return;
       }
       console.error(err);
@@ -162,7 +162,7 @@ export default function WinnersScreen() {
       <Animated.View style={{ opacity: fadeAnim }}>
         {/* ── HEADER ───────────────────────────────────── */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => goBack('/dashboard')}>
             <Feather name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTextWrap}>

@@ -35,6 +35,7 @@ import { BASE_URL, WEBSITE_URL } from '@/constants/config';
 import { useProfilePhoto } from '@/hooks/useProfilePhoto';
 import ApiService from '@/utils/api';
 import AuthService from '@/utils/auth';
+import { resetToLogin } from '@/utils/navigation';
 
 const AVATAR = 112;
 
@@ -89,7 +90,7 @@ export default function ProfileScreen() {
             }
         } catch (error: any) {
             if (error?.message === 'SESSION_EXPIRED') {
-                router.replace('/auth/login');
+                resetToLogin();
                 return;
             }
             Alert.alert('Error', 'Failed to load profile.');
@@ -136,7 +137,7 @@ export default function ProfileScreen() {
             }
         } catch (error: any) {
             if (error?.message === 'SESSION_EXPIRED') {
-                router.replace('/auth/login');
+                resetToLogin();
                 return;
             }
             Alert.alert('Error', 'Network error');

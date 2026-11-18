@@ -13,6 +13,8 @@ import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 import { Brand } from '@/constants/brand';
 import { GAMES } from '@/constants/games';
 import { GamesApi, type CoinEntry, type GamesHome, type GameStats } from '@/utils/gamesApi';
+import { friendlyError } from '@/utils/friendlyError';
+import { resetToLogin } from '@/utils/navigation';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-IN');
 const KIND_LABEL: Record<CoinEntry['kind'], string> = {
@@ -50,8 +52,8 @@ export default function GamesHub() {
       setData(await GamesApi.home());
       setError('');
     } catch (e: any) {
-      if (e?.message !== 'SESSION_EXPIRED') setError(e?.message || 'Could not load games');
-      else router.replace('/auth/login');
+      if (e?.message !== 'SESSION_EXPIRED') setError(friendlyError(e, 'Could not load games.'));
+      else resetToLogin();
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -85,7 +87,7 @@ export default function GamesHub() {
             Alert.alert('Done', `₹${fmt(r.rupees)} added to your wallet.\nWallet balance: ₹${fmt(r.money_balance)}`);
             load();
           } catch (e: any) {
-            Alert.alert('Could not convert', e?.message || 'Please try again.');
+            Alert.alert('Could not convert', friendlyError(e, 'Please try again.'));
           } finally {
             setConverting(false);
           }
@@ -153,7 +155,7 @@ export default function GamesHub() {
 
         {error ? (
           <Pressable onPress={() => { setLoading(true); load(); }} style={s.error}>
-            <Text style={s.errorText}>{error}. Tap to retry.</Text>
+            <Text style={s.errorText}>{error.replace(/[.!]+$/, '')}. Tap to retry.</Text>
           </Pressable>
         ) : null}
         {loading && !data ? <ActivityIndicator color="#fff" style={{ marginTop: 30 }} /> : null}

@@ -19,6 +19,7 @@ import TokenStorage from '@/utils/token';
 import { TimeFormat, useTimeFormat } from '@/utils/timeFormat';
 import { changedPreferences, resetUserPreferences } from '@/utils/userPrefs';
 import { IconShape } from '@/constants/brand';
+import { friendlyError } from '@/utils/friendlyError';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -71,7 +72,7 @@ export default function SettingsScreen() {
       if (!res.ok) throw new Error(data.error);
       await Share.share({ title: 'My Roz Pick data', message: JSON.stringify(data, null, 2) });
     } catch (e: any) {
-      Alert.alert('Could not export', e?.message || 'Please try again.');
+      Alert.alert('Could not export', friendlyError(e, 'Please try again.'));
     } finally {
       setBusy('');
     }
@@ -226,7 +227,7 @@ function DeleteAccountModal({ visible, onClose }: { visible: boolean; onClose: (
           <TextInput style={styles.input} placeholder="Type DELETE to confirm" placeholderTextColor="#ADB5BD" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.btnRow}>
-            <GradientButton title="Cancel" variant="ghost" compact onPress={onClose} style={{ flex: 1, backgroundColor: Card.bgSoft }} />
+            <GradientButton title="Cancel" variant="white" compact onPress={onClose} style={{ flex: 1, backgroundColor: Card.bgSoft }} />
             <GradientButton title="Delete" variant="danger" compact onPress={remove} loading={busy} disabled={confirm.trim().toUpperCase() !== 'DELETE'} style={{ flex: 1 }} />
           </View>
         </View>

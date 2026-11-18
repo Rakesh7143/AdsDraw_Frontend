@@ -1,7 +1,6 @@
 // app/draw/index.tsx
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AuthService from '../../utils/auth';
-import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ApiService from '../../utils/api';
 import {
@@ -24,6 +23,8 @@ import TimeFormatToggle from '@/components/ui/TimeFormatToggle';
 import { useTimeFormat } from '@/utils/timeFormat';
 import { getAppConfig, pickCloseTime } from '@/utils/appConfig';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
+import { friendlyError } from '@/utils/friendlyError';
+import { resetToLogin, goBack } from '@/utils/navigation';
 const DAILY_AD_LIMIT = 2;
 const TOTAL_NUMBERS = 99;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -132,7 +133,7 @@ export default function PickNumberScreen() {
       }
     } catch (error: any) {
       if (error?.message === 'SESSION_EXPIRED') {
-        router.replace('/auth/login');
+        resetToLogin();
         return;
       }
       console.log('Fetch pick status error', error);
@@ -181,10 +182,10 @@ export default function PickNumberScreen() {
       Alert.alert('Success', `Your lucky number #${selectedNumber} has been submitted!`);
     } catch (error: any) {
       if (error?.message === 'SESSION_EXPIRED') {
-        router.replace('/auth/login');
+        resetToLogin();
         return;
       }
-      Alert.alert('Error', error.message);
+      Alert.alert('Number not submitted', friendlyError(error, 'We couldn’t submit your number. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -277,7 +278,7 @@ export default function PickNumberScreen() {
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {/* ===== HEADER ===== */}
         <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => goBack('/dashboard')}>
             <Feather name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
@@ -350,7 +351,7 @@ export default function PickNumberScreen() {
                 </Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.watchAdsBtn} onPress={() => router.back()}>
+            <TouchableOpacity style={styles.watchAdsBtn} onPress={() => goBack('/dashboard')}>
               <Text style={styles.watchAdsBtnText}>Watch Ads Now →</Text>
             </TouchableOpacity>
           </View>

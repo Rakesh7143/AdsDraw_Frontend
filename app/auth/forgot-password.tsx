@@ -19,6 +19,7 @@ import { BASE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
 import AppLogo from '@/components/ui/AppLogo';
 import { Brand, Card } from '@/constants/brand';
+import { goBack } from '@/utils/navigation';
 
 export default function ForgotPasswordScreen() {
   const [step, setStep] = useState(1); // 1: email, 2: otp, 3: reset
@@ -187,7 +188,7 @@ export default function ForgotPasswordScreen() {
             </>
           )}
         </View>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20 }}>
+        <TouchableOpacity onPress={() => goBack('/auth/login')} style={{ marginTop: 20 }}>
           <Text style={styles.backText}>← Back to login</Text>
         </TouchableOpacity>
       </ScrollView>

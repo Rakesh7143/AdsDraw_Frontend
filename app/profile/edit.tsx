@@ -1,7 +1,6 @@
 // app/profile/edit.tsx
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
@@ -27,6 +26,8 @@ import { Brand, BrandGradients, Card } from '@/constants/brand';
 import { useProfilePhoto } from '@/hooks/useProfilePhoto';
 import ApiService from '@/utils/api';
 import { updateProfileDetails } from '@/utils/profilePhoto';
+import { friendlyError } from '@/utils/friendlyError';
+import { resetToLogin, goBack } from '@/utils/navigation';
 
 type Form = { first_name: string; last_name: string; username: string; phone_number: string };
 type Errors = Partial<Record<keyof Form, string>>;
@@ -80,9 +81,9 @@ export default function EditProfileScreen() {
                 setForm(f);
                 setInitial(f);
             } catch (e: any) {
-                if (e?.message === 'SESSION_EXPIRED') return router.replace('/auth/login');
+                if (e?.message === 'SESSION_EXPIRED') return resetToLogin();
                 Alert.alert('Error', 'Could not load your profile.');
-                router.back();
+                goBack('/profile');
             } finally {
                 setLoading(false);
             }
@@ -110,15 +111,15 @@ export default function EditProfileScreen() {
                 phone_number: form.phone_number.trim(),
             });
             applyUser(updated);
-            Alert.alert('Profile updated', 'Your details have been saved.', [{ text: 'OK', onPress: () => router.back() }]);
+            Alert.alert('Profile updated', 'Your details have been saved.', [{ text: 'OK', onPress: () => goBack('/profile') }]);
         } catch (e: any) {
-            if (e?.message === 'SESSION_EXPIRED') return router.replace('/auth/login');
+            if (e?.message === 'SESSION_EXPIRED') return resetToLogin();
             const fe: Errors = {};
             Object.entries(e?.fieldErrors || {}).forEach(([k, msgs]) => {
                 (fe as any)[k] = Array.isArray(msgs) ? msgs[0] : String(msgs);
             });
             setErrors(fe);
-            if (!Object.keys(fe).length) Alert.alert('Not saved', e?.message || 'Please try again.');
+            if (!Object.keys(fe).length) Alert.alert('Not saved', friendlyError(e, 'Please try again.'));
         } finally {
             setSaving(false);
         }
@@ -130,7 +131,7 @@ export default function EditProfileScreen() {
         <AppBackground>
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-                    <Pressable onPress={() => router.back()} style={styles.iconBtn}>
+                    <Pressable onPress={() => goBack('/profile')} style={styles.iconBtn}>
                         <Feather name="arrow-left" size={20} color={Brand.text} />
                     </Pressable>
                     <Text style={styles.topTitle}>Edit profile</Text>

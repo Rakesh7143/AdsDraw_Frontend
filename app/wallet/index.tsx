@@ -23,6 +23,7 @@ import { BASE_URL, WEBSITE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
 import { useTimeFormat } from '@/utils/timeFormat';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
+import { resetToLogin } from '@/utils/navigation';
 const MIN_WITHDRAWAL = 300;
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
@@ -86,7 +87,7 @@ export default function WalletScreen() {
 
     if (!token) {
       await AuthService.logout();
-      router.replace('/auth/login');
+      resetToLogin();
       return null;
     }
 
@@ -126,7 +127,7 @@ export default function WalletScreen() {
       }
     } catch (err: any) {
       if (err?.message === 'SESSION_EXPIRED') {
-        router.replace('/auth/login');
+        resetToLogin();
         return;
       }
       Alert.alert('Error', 'Failed to load wallet data.');
@@ -168,7 +169,7 @@ export default function WalletScreen() {
               }
             } catch (err: any) {
               if (err?.message === 'SESSION_EXPIRED') {
-                router.replace('/auth/login');
+                resetToLogin();
                 return;
               }
               Alert.alert('❌ Network Error', 'Check your connection and try again');

@@ -1,6 +1,7 @@
 // Mini games API (scores, play sessions, coins). The server decides every coin award.
 import ApiService from './api';
 import type { CoinToken } from '@/games/html';
+import { friendlyError, statusMessage } from '@/utils/friendlyError';
 
 export type GameStats = {
   slug: string;
@@ -76,7 +77,7 @@ async function json<T>(res: Response): Promise<T> {
   try {
     data = await res.json();
   } catch {}
-  if (!res.ok) throw new Error(data?.error || data?.detail || `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(friendlyError(data, statusMessage(res.status)));
   return data as T;
 }
 

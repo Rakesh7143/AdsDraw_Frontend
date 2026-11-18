@@ -3,6 +3,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
+import { resetToLogin } from './navigation';
+
 const KEY = 'last_console';
 
 export type ConsoleMode = 'user' | 'admin';
@@ -33,7 +35,8 @@ export async function clearConsoleMode() {
  * target if it is already in the stack, otherwise opens it.
  */
 export function resetStackTo(path: '/admin' | '/dashboard' | '/auth/login') {
-  if (path === '/auth/login') router.replace(path);
+  // Login: drop every screen (see utils/navigation.ts) so nothing keeps running signed out.
+  if (path === '/auth/login') resetToLogin();
   else router.dismissTo(path);
 }
 

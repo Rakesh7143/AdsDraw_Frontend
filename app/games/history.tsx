@@ -21,6 +21,8 @@ import ScreenHeader, { HeaderChip } from '@/components/ui/ScreenHeader';
 import { Brand } from '@/constants/brand';
 import { GAMES } from '@/constants/games';
 import { GamesApi, type GameHistory } from '@/utils/gamesApi';
+import { friendlyError } from '@/utils/friendlyError';
+import { resetToLogin } from '@/utils/navigation';
 
 type Metric = 'plays' | 'minutes' | 'coins';
 const BAR = '#4F8EF0';        // validated on the dark card: contrast >= 3:1
@@ -148,8 +150,8 @@ export default function GameHistoryScreen() {
       setError('');
       setSel(null);
     } catch (e: any) {
-      if (e?.message === 'SESSION_EXPIRED') router.replace('/auth/login');
-      else setError(e?.message || 'Could not load your history');
+      if (e?.message === 'SESSION_EXPIRED') resetToLogin();
+      else setError(friendlyError(e, 'Could not load your history.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -178,8 +180,8 @@ export default function GameHistoryScreen() {
               await GamesApi.clearHistory();
               await load();
             } catch (e: any) {
-              if (e?.message === 'SESSION_EXPIRED') router.replace('/auth/login');
-              else Alert.alert('Could not clear history', e?.message || 'Please try again.');
+              if (e?.message === 'SESSION_EXPIRED') resetToLogin();
+              else Alert.alert('Could not clear history', friendlyError(e, 'Please try again.'));
             } finally {
               setClearing(false);
             }
@@ -209,7 +211,7 @@ export default function GameHistoryScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor="#fff" />}>
         {loading && !data ? <ActivityIndicator color="#fff" style={{ marginTop: 40 }} /> : null}
         {error ? (
-          <Pressable onPress={() => { setLoading(true); load(); }} style={s.error}><Text style={s.errorText}>{error}. Tap to retry.</Text></Pressable>
+          <Pressable onPress={() => { setLoading(true); load(); }} style={s.error}><Text style={s.errorText}>{error.replace(/[.!]+$/, '')}. Tap to retry.</Text></Pressable>
         ) : null}
 
         {data && t ? (

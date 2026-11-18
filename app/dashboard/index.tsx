@@ -55,6 +55,9 @@ import JourneyCard from '@/components/dashboard/JourneyCard';
 import Reveal from '@/components/dashboard/Reveal';
 import { AppIconTile, ProgressRing, SectionLabel, Widget, WIDGET_GAP, WIDGET_PAD, WidgetCaption, WidgetHeader, WidgetRow, WidgetValue } from '@/components/ui/Widget';
 import * as Clipboard from 'expo-clipboard';
+import { friendlyError, statusMessage } from '@/utils/friendlyError';
+import { resetToLogin } from '@/utils/navigation';
+import TokenStorage from '@/utils/token';
 
 // dev only — switch to your real unit before production (use __DEV__ check)
 const adUnitId = __DEV__ ? TestIds.REWARDED : ADMOB_REWARDED_ID;
@@ -235,6 +238,8 @@ export default function DashboardScreen() {
 
     // ─── ALL ORIGINAL FETCH / BUSINESS LOGIC (UNCHANGED) ─────────────────────
     const fetchDashboardData = useCallback(async () => {
+        // Signed out (e.g. this screen is still closing after a logout): don't call the server.
+        if (!(await TokenStorage.hasRefreshToken())) return;
         try {
             try {
                 const prizeResponse = await ApiService.get(`/api/prize-pool/`);
@@ -250,7 +255,7 @@ export default function DashboardScreen() {
             }
             if (!statsData) {
                 const response = await ApiService.get(`/api/dashboard/stats/`);
-                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                if (!response.ok) throw new Error(statusMessage(response.status));
                 statsData = await response.json();
             }
             if (statsData) {
@@ -298,7 +303,7 @@ export default function DashboardScreen() {
             }
         } catch (error: any) {
             if (error?.message === "SESSION_EXPIRED") {
-                router.replace("/auth/login");
+                resetToLogin();
                 return;
             }
             console.log("Fetch error", error);
@@ -313,7 +318,7 @@ export default function DashboardScreen() {
             const token = await AuthService.getValidAccessToken();
             if (!token) {
                 await AuthService.logout();
-                router.replace("/auth/login");
+                resetToLogin();
                 return;
             }
             const response = await fetch(`${BASE_URL}/api/leaderboard-status/`, {
@@ -337,7 +342,7 @@ export default function DashboardScreen() {
         const token = await AuthService.getValidAccessToken();
         if (!token) {
             await AuthService.logout();
-            router.replace("/auth/login");
+            resetToLogin();
             return;
         }
         const response = await fetch(`${BASE_URL}/api/winner-popup/`, { headers: { Authorization: `Bearer ${token}` } });
@@ -379,16 +384,31 @@ export default function DashboardScreen() {
             const token = await AuthService.getValidAccessToken();
             if (!token) {
                 await AuthService.logout();
-                router.replace("/auth/login");
+                resetToLogin();
                 return;
             }
             if (!token) { Alert.alert("Error", "Authentication token not found. Please login again."); return; }
-            const response = await fetch(`${BASE_URL}/api/ads/record-watch/`, {
+            // The server may wait for Google's own confirmation that the ad was watched
+            // (AdMob server-side verification). That usually arrives within seconds: retry quietly.
+            const post = (retry: boolean) => fetch(`${BASE_URL}/api/ads/record-watch/`, {
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ad_duration: 60, is_completed: true }),
+                body: JSON.stringify({ ad_duration: 60, is_completed: true, retry }),
             });
-            const result = await response.json();
+            let response = await post(false);
+            let result = await response.json();
+            for (let i = 0; response.status === 202 && result.pending_verification && i < 10; i++) {
+                await new Promise((r) => setTimeout(r, 2000));
+                response = await post(true);
+                result = await response.json();
+            }
+            if (response.status === 202 && result.pending_verification) {
+                Alert.alert(
+                    "Almost there",
+                    "Google is still confirming your ad. It will be counted automatically in a minute — pull down to refresh."
+                );
+                return;
+            }
             if (response.ok && result.success) {
                 setAdsWatchedToday(result.ads_watched_today);
                 setExtraPicksRemaining(result.extra_picks_remaining || 0);
@@ -400,17 +420,19 @@ export default function DashboardScreen() {
                     { text: "OK" }
                 ]);
             } else {
-                Alert.alert("Error", result.message || result.detail || result.error || "Failed to record ad watch");
+                Alert.alert("Couldn’t record your ad", friendlyError(result, "We couldn’t record this ad. Please try again."));
             }
         } catch (error: any) {
-            Alert.alert("Network Error", `${error?.message || "Failed to connect to server"}\n\nMake sure backend is running`);
+            Alert.alert("Couldn’t record your ad", friendlyError(error, "We couldn’t record this ad. Please try again."));
         }
     }, [dailyLimit]);
 
     // ─── ADMOB: load a rewarded ad and wire up listeners ──────────────────────
     const loadRewardedAd = useCallback(() => {
+        if (!userId) return () => {}; // wait for the user id: Google's confirmation must say who watched
         const rewarded = RewardedAd.createForAdRequest(adUnitId, {
             requestNonPersonalizedAdsOnly: false,
+            serverSideVerificationOptions: { userId: String(userId) },
         });
 
         const unsubLoaded = rewarded.addAdEventListener(
@@ -480,7 +502,7 @@ export default function DashboardScreen() {
             unsubClosed();
             unsubError();
         };
-    }, [handleAdComplete]);
+    }, [handleAdComplete, userId]);
 
     useEffect(() => {
         const cleanup = loadRewardedAd();
@@ -493,7 +515,7 @@ export default function DashboardScreen() {
             const token = await AuthService.getValidAccessToken();
             if (!token) {
                 await AuthService.logout();
-                router.replace("/auth/login");
+                resetToLogin();
                 return;
             }
 
@@ -506,7 +528,7 @@ export default function DashboardScreen() {
                     method: "GET",
                     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
                 });
-                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                if (!response.ok) throw new Error(statusMessage(response.status));
                 data = await response.json();
             }
 
@@ -949,7 +971,7 @@ export default function DashboardScreen() {
                             onPress={async () => {
                                 setMoreMenuVisible(false);
                                 await AuthService.logout();
-                                router.replace("/auth/login");
+                                resetToLogin();
                             }}
                         >
                             <Feather name="log-out" size={20} color={T.red} />
@@ -978,7 +1000,7 @@ export default function DashboardScreen() {
                                     const token = await AuthService.getValidAccessToken();
                                     if (!token) {
                                         await AuthService.logout();
-                                        router.replace("/auth/login");
+                                        resetToLogin();
                                         return;
                                     }
                                     await fetch(`${BASE_URL}/api/winner-popup/seen/`, {
@@ -1076,7 +1098,7 @@ export default function DashboardScreen() {
                                         const token = await AuthService.getValidAccessToken();
                                         if (!token) {
                                             await AuthService.logout();
-                                            router.replace("/auth/login");
+                                            resetToLogin();
                                             return;
                                         }
                                         const res = await fetch(`${BASE_URL}/api/support/`, {
@@ -1185,7 +1207,7 @@ export default function DashboardScreen() {
                             onPress={async () => {
                                 closeSidebar();
                                 await AuthService.logout();
-                                router.replace("/auth/login");
+                                resetToLogin();
                             }}
                         >
                             <Feather name="log-out" size={18} color={T.red} />

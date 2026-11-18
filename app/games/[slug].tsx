@@ -20,6 +20,8 @@ import { gameMeta } from '@/constants/games';
 import { buildGameHtml, hasGame, scriptJson, type GameConfig } from '@/games/html';
 import { useAutoAdBlock } from '@/utils/autoInterstitial';
 import { GamesApi, type GameStats } from '@/utils/gamesApi';
+import { friendlyError } from '@/utils/friendlyError';
+import { resetToLogin } from '@/utils/navigation';
 
 const SOUND_KEY = 'games_sound';
 const GFX_SIMPLE_KEY = 'games_gfx_simple';
@@ -56,7 +58,7 @@ export default function GameScreen() {
       const home = await GamesApi.home();
       setStats(home.games.find((g) => g.slug === slug) || null);
     } catch (e: any) {
-      if (e?.message === 'SESSION_EXPIRED') router.replace('/auth/login');
+      if (e?.message === 'SESSION_EXPIRED') resetToLogin();
     } finally {
       setLoading(false);
     }
@@ -112,8 +114,8 @@ export default function GameScreen() {
       setTimeout(() => setReady(true), 6000); // never leave the cover up if 'ready' is lost
       setHtml(buildGameHtml(slug, config));
     } catch (e: any) {
-      if (e?.message === 'SESSION_EXPIRED') router.replace('/auth/login');
-      else Alert.alert('Could not start the game', e?.message || 'Check your connection and try again.');
+      if (e?.message === 'SESSION_EXPIRED') resetToLogin();
+      else Alert.alert('Could not start the game', friendlyError(e, 'Please try again.'));
     } finally {
       setStarting(false);
     }
@@ -162,13 +164,13 @@ export default function GameScreen() {
         });
         run(`RZ.onResult(${scriptJson(result)})`);
       } catch (err: any) {
-        run(`RZ.onResult(${scriptJson({ error: err?.message || 'Could not save this play. Check your connection.' })})`);
+        run(`RZ.onResult(${scriptJson({ error: friendlyError(err, 'Could not save this play. Please try again.') })})`);
       }
     } else if (m.type === 'replay') {
       try {
         run(`RZ.restart(${scriptJson(await newSession('continue'))})`);
       } catch (err: any) {
-        Alert.alert('Could not start the game', err?.message || 'Check your connection and try again.');
+        Alert.alert('Could not start the game', friendlyError(err, 'Please try again.'));
         exitGame();
       }
     } else if (m.type === 'ready') {

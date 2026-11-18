@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { goBack } from '@/utils/navigation';
 
 type Props = {
   title: string;
@@ -16,7 +16,7 @@ export default function ScreenHeader({ title, subtitle, right, onBack }: Props) 
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.row, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={onBack ?? (() => router.back())} style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7 }]} hitSlop={8} accessibilityLabel="Go back">
+      <Pressable onPress={onBack ?? (() => goBack())} style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7 }]} hitSlop={8} accessibilityLabel="Go back">
         <Feather name="arrow-left" size={20} color="#FFFFFF" />
       </Pressable>
       <View style={styles.titles}>
