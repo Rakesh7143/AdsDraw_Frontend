@@ -1,6 +1,7 @@
 // App-wide floating tab bar for the user app. Rendered once in the root layout and
 // shown only on user screens (hidden on Profile, auth, admin and the launch screen).
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useT } from '@/i18n';
 import { Href, router, usePathname } from 'expo-router';
 import React from 'react';
 
@@ -25,6 +26,7 @@ const icon = {
 
 export default function UserTabBar() {
   const path = usePathname();
+  const { t } = useT();
   if (!isTabBarVisible(path)) return null;
 
   const go = (to: Href) => router.navigate(to);
@@ -34,20 +36,21 @@ export default function UserTabBar() {
   return (
     <FloatingTabBar
       left={[
-        { key: 'home', label: 'Home', icon: icon.home(onHome), onPress: () => !onHome && go('/dashboard'), active: onHome },
+        { key: 'home', label: t('tabs.home'), icon: icon.home(onHome), onPress: () => !onHome && go('/dashboard'), active: onHome },
         {
           key: 'ads',
-          label: 'Watch ads',
+          label: t('tabs.watchAds'),
           icon: icon.ads(),
           // the dashboard owns the rewarded-ad flow; a changing param asks it to start one
           onPress: () => go({ pathname: '/dashboard', params: { watch: String(Date.now()) } }),
         },
       ]}
       right={[
-        { key: 'winners', label: 'Winners', icon: icon.winners(onWinners), onPress: () => !onWinners && go('/winners'), active: onWinners },
-        { key: 'profile', label: 'Profile', icon: icon.profile(), onPress: () => go('/profile') },
+        { key: 'winners', label: t('tabs.winners'), icon: icon.winners(onWinners), onPress: () => !onWinners && go('/winners'), active: onWinners },
+        { key: 'profile', label: t('tabs.profile'), icon: icon.profile(), onPress: () => go('/profile') },
       ]}
       onCenter={() => path !== '/draw' && go('/draw')}
+      centerLabel={t('tabs.pick')}
     />
   );
 }

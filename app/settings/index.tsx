@@ -22,6 +22,8 @@ import { changedPreferences, resetUserPreferences } from '@/utils/userPrefs';
 import { IconShape } from '@/constants/brand';
 import { friendlyError } from '@/utils/friendlyError';
 import { enableLocationFromSettings, locationStatus, LocationStatus } from '@/utils/location';
+import LanguageSheet from '@/components/LanguageSheet';
+import { LANGUAGES, useT } from '@/i18n';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -32,7 +34,9 @@ export default function SettingsScreen() {
   const [locStatus, setLocStatus] = useState<LocationStatus | null>(null);
   const [busy, setBusy] = useState<'' | 'export' | 'logoutall'>('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const version = useAppVersion();
+  const { t, lang } = useT();
 
   useEffect(() => {
     getAppConfig().then(setCfg);
@@ -51,21 +55,21 @@ export default function SettingsScreen() {
       if (!r.ok) throw new Error();
     } catch {
       setEmailOn(!v);
-      Alert.alert('Email updates', 'Could not save this setting. Check your connection and try again.');
+      Alert.alert(t('settings.emailUpdates'), t('settings.emailSaveFail'));
     }
   };
 
   const toggleLock = async (v: boolean) => {
     const r = await setAppLock(v);
     if (r.ok) setLockOn(v);
-    else if (r.message) Alert.alert('App lock', r.message);
+    else if (r.message) Alert.alert(t('settings.appLock'), r.message);
   };
 
   const logoutAll = () =>
-    Alert.alert('Sign out other devices', 'Every other phone signed in to your account will be signed out.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('settings.signOutOthers'), t('settings.signOutOthersMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Sign out others',
+        text: t('settings.signOutOthersBtn'),
         style: 'destructive',
         onPress: async () => {
           setBusy('logoutall');
@@ -74,10 +78,10 @@ export default function SettingsScreen() {
             const data = await res.json();
             if (res.ok) {
               await TokenStorage.saveTokens(data.access, data.refresh);
-              Alert.alert('Done', 'All other devices have been signed out.');
-            } else Alert.alert('Error', data.error || 'Please try again.');
+              Alert.alert(t('common.done'), t('settings.signedOutOthers'));
+            } else Alert.alert(t('common.error'), data.error || t('common.tryAgain'));
           } catch {
-            Alert.alert('Error', 'Network error');
+            Alert.alert(t('common.error'), t('common.networkError'));
           } finally {
             setBusy('');
           }
@@ -93,7 +97,7 @@ export default function SettingsScreen() {
       if (!res.ok) throw new Error(data.error);
       await Share.share({ title: 'My Roz Pick data', message: JSON.stringify(data, null, 2) });
     } catch (e: any) {
-      Alert.alert('Could not export', friendlyError(e, 'Please try again.'));
+      Alert.alert(t('settings.exportFail'), friendlyError(e, t('common.tryAgain')));
     } finally {
       setBusy('');
     }
@@ -104,21 +108,21 @@ export default function SettingsScreen() {
   const resetSettings = async () => {
     const changed = await changedPreferences();
     Alert.alert(
-      'Reset settings',
-      (changed.length ? `These go back to default: ${changed.join(', ')}.` : 'Your settings are already on default.') +
-        '\n\nYour account, wallet, picks and game progress are not affected.',
+      t('settings.resetSettings'),
+      (changed.length ? t('settings.resetChanged', { list: changed.join(', ') }) : t('settings.resetAlready')) +
+        '\n\n' + t('settings.resetSafe'),
       changed.length
         ? [
-            { text: 'Cancel', style: 'cancel' },
+            { text: t('common.cancel'), style: 'cancel' },
             {
-              text: 'Reset', style: 'destructive', onPress: async () => {
+              text: t('settings.resetBtn'), style: 'destructive', onPress: async () => {
                 await resetUserPreferences();
                 setLockOn(false);
-                Alert.alert('Done', 'Settings are back to default.');
+                Alert.alert(t('common.done'), t('settings.resetDone'));
               },
             },
           ]
-        : [{ text: 'OK' }]
+        : [{ text: t('common.ok') }]
     );
   };
 
@@ -128,71 +132,75 @@ export default function SettingsScreen() {
           transparent while this screen mounts, leaving only the blue window background (same as Games). */}
       <Stack.Screen options={{ animation: 'none' }} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Settings" subtitle="Security, privacy & help" />
+        <ScreenHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
         <View style={styles.body}>
-          <SettingsSection title="Account & security">
-            <SettingsRow icon="key-outline" label="Change password" hint="Use a strong, unique password" onPress={() => router.push('/settings/password')} />
-            <SettingsRow icon="phone-portrait-outline" tone="info" label="Login activity" hint="Devices that signed in to your account" onPress={() => router.push('/settings/sessions')} />
-            <SettingsRow icon="finger-print-outline" tone="success" label="App lock" hint="Fingerprint / face unlock when opening the app" switchValue={lockOn} onSwitch={toggleLock} />
-            <SettingsRow icon="log-out-outline" tone="warning" label="Sign out other devices" loading={busy === 'logoutall'} onPress={logoutAll} last />
+          <SettingsSection title={t('settings.secAccount')}>
+            <SettingsRow icon="key-outline" label={t('settings.changePassword')} hint={t('settings.changePasswordHint')} onPress={() => router.push('/settings/password')} />
+            <SettingsRow icon="phone-portrait-outline" tone="info" label={t('settings.loginActivity')} hint={t('settings.loginActivityHint')} onPress={() => router.push('/settings/sessions')} />
+            <SettingsRow icon="finger-print-outline" tone="success" label={t('settings.appLock')} hint={t('settings.appLockHint')} switchValue={lockOn} onSwitch={toggleLock} />
+            <SettingsRow icon="log-out-outline" tone="warning" label={t('settings.signOutOthers')} loading={busy === 'logoutall'} onPress={logoutAll} last />
           </SettingsSection>
 
-          <SettingsSection title="Preferences" footer="Time format applies to times across the app. Security and payout emails are always sent.">
+          <SettingsSection title={t('settings.secPreferences')} footer={t('settings.prefFooter')}>
+            <SettingsRow icon="language-outline" tone="primary" label={t('lang.title')} hint={t('lang.hint')}
+              value={LANGUAGES.find((l) => l.code === lang)?.native} onPress={() => setLangOpen(true)} />
             <TimeFormatRow />
-            <SettingsRow icon="mail-outline" tone="info" label="Email updates" hint="Wins, referral bonuses and when you can withdraw"
+            <SettingsRow icon="mail-outline" tone="info" label={t('settings.emailUpdates')} hint={t('settings.emailUpdatesHint')}
               switchValue={emailOn ?? true} onSwitch={emailOn === null ? undefined : toggleEmail} last />
           </SettingsSection>
 
-          <SettingsSection title="Wallet & payouts" footer={cfg ? `Withdrawals are paid within ${cfg.support.payout_sla_hours} hours to your UPI ID. Minimum ₹${Number(cfg.rules.min_withdrawal).toFixed(0)}.` : undefined}>
-            <SettingsRow icon="receipt-outline" tone="success" label="Payout history & proofs" hint="See every withdrawal with its payment proof" onPress={() => router.push('/settings/payouts')} />
-            <SettingsRow icon="card-outline" tone="info" label="UPI & profile" hint="Manage where winnings are paid" onPress={() => router.push('/profile')} last />
+          <SettingsSection title={t('settings.secWallet')} footer={cfg ? t('settings.walletFooter', { hours: cfg.support.payout_sla_hours, min: Number(cfg.rules.min_withdrawal).toFixed(0) }) : undefined}>
+            <SettingsRow icon="receipt-outline" tone="success" label={t('settings.payoutHistory')} hint={t('settings.payoutHistoryHint')} onPress={() => router.push('/settings/payouts')} />
+            <SettingsRow icon="card-outline" tone="info" label={t('settings.upiProfile')} hint={t('settings.upiProfileHint')} onPress={() => router.push('/profile')} last />
           </SettingsSection>
 
-          <SettingsSection title="Fair play">
-            <SettingsRow icon="shield-checkmark-outline" tone="primary" label="How results work" hint="Result time, prize split, past results" onPress={() => router.push('/settings/fair-play')} badge="Verified" last />
+          <SettingsSection title={t('settings.secFair')}>
+            <SettingsRow icon="shield-checkmark-outline" tone="primary" label={t('settings.howResults')} hint={t('settings.howResultsHint')} onPress={() => router.push('/settings/fair-play')} badge={t('settings.verified')} last />
           </SettingsSection>
 
-          <SettingsSection title="Privacy & data">
+          <SettingsSection title={t('settings.secPrivacy')}>
             {locStatus && locStatus !== 'unavailable' ? (
-              <SettingsRow icon="location-outline" tone="success" label="Location"
-                hint={locStatus === 'granted' ? 'On · approximate city for account safety' : 'Off · tap to share your city'}
-                value={locStatus === 'granted' ? 'On' : 'Off'}
+              <SettingsRow icon="location-outline" tone="success" label={t('settings.location')}
+                hint={locStatus === 'granted' ? t('settings.locationOn') : t('settings.locationOff')}
+                value={locStatus === 'granted' ? t('common.on') : t('common.off')}
                 onPress={async () => setLocStatus(await enableLocationFromSettings())} />
             ) : null}
-            <SettingsRow icon="download-outline" tone="info" label="Download my data" hint="Profile, picks, wins, payouts" loading={busy === 'export'} onPress={exportData} />
-            <SettingsRow icon="document-lock-outline" tone="default" label="Privacy Policy" onPress={() => router.push('/profile/privacy-policy')} />
-            <SettingsRow icon="trash-outline" label="Delete my account" danger onPress={() => setDeleteOpen(true)} last />
+            <SettingsRow icon="download-outline" tone="info" label={t('settings.downloadData')} hint={t('settings.downloadDataHint')} loading={busy === 'export'} onPress={exportData} />
+            <SettingsRow icon="document-lock-outline" tone="default" label={t('settings.privacyPolicy')} onPress={() => router.push('/profile/privacy-policy')} />
+            <SettingsRow icon="trash-outline" label={t('settings.deleteAccount')} danger onPress={() => setDeleteOpen(true)} last />
           </SettingsSection>
 
-          <SettingsSection title="Help & legal">
-            <SettingsRow icon="mail-outline" tone="primary" label="Contact support" hint={cfg?.support?.hours} value={support} onPress={() => Linking.openURL(`mailto:${support}?subject=Roz%20Pick%20support`)} />
-            <SettingsRow icon="document-text-outline" tone="default" label="Terms & Conditions" onPress={() => router.push('/profile/terms')} />
-            <SettingsRow icon="heart-outline" tone="danger" label="Play responsibly" hint="Set limits and take breaks" onPress={() => router.push('/settings/fair-play')} />
-            <SettingsRow icon="information-circle-outline" tone="info" label="About Roz Pick" value={`v${version}`} onPress={() => router.push('/settings/about')} last />
+          <SettingsSection title={t('settings.secHelp')}>
+            <SettingsRow icon="mail-outline" tone="primary" label={t('settings.contactSupport')} hint={cfg?.support?.hours} value={support} onPress={() => Linking.openURL(`mailto:${support}?subject=Roz%20Pick%20support`)} />
+            <SettingsRow icon="document-text-outline" tone="default" label={t('settings.terms')} onPress={() => router.push('/profile/terms')} />
+            <SettingsRow icon="heart-outline" tone="danger" label={t('settings.playResponsibly')} hint={t('settings.playResponsiblyHint')} onPress={() => router.push('/settings/fair-play')} />
+            <SettingsRow icon="information-circle-outline" tone="info" label={t('settings.about')} value={`v${version}`} onPress={() => router.push('/settings/about')} last />
           </SettingsSection>
 
-          <SettingsSection title="Reset" footer="Puts clock format, app lock, game sound, graphics and map choices back to default on this phone.">
-            <SettingsRow icon="refresh-outline" label="Reset settings" hint="Back to default settings" danger onPress={resetSettings} last />
+          <SettingsSection title={t('settings.secReset')} footer={t('settings.resetFooter')}>
+            <SettingsRow icon="refresh-outline" label={t('settings.resetSettings')} hint={t('settings.resetHint')} danger onPress={resetSettings} last />
           </SettingsSection>
-          <Text style={styles.versionFoot}>Roz Pick · Version {version}</Text>
+          <Text style={styles.versionFoot}>{t('settings.footer', { v: version })}</Text>
         </View>
       </ScrollView>
 
       <DeleteAccountModal visible={deleteOpen} onClose={() => setDeleteOpen(false)} />
+      <LanguageSheet visible={langOpen} onClose={() => setLangOpen(false)} />
     </AppBackground>
   );
 }
 
 function TimeFormatRow() {
   const tf = useTimeFormat();
+  const { t } = useT();
   const [now, setNow] = useState(new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
   const opts: { key: TimeFormat; label: string }[] = [
-    { key: '12h', label: '12-hour' },
-    { key: '24h', label: '24-hour' },
+    { key: '12h', label: t('settings.12h') },
+    { key: '24h', label: t('settings.24h') },
   ];
   return (
     <View style={styles.tfRow}>
@@ -200,8 +208,8 @@ function TimeFormatRow() {
         <Text style={{ fontSize: 16 }}>🕒</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.tfLabel}>Time format</Text>
-        <Text style={styles.tfHint}>Now {tf.clock(now, true)}</Text>
+        <Text style={styles.tfLabel}>{t('settings.timeFormat')}</Text>
+        <Text style={styles.tfHint}>{t('settings.timeNow', { time: tf.clock(now, true) })}</Text>
       </View>
       <View style={styles.tfSeg}>
         {opts.map((o) => (
@@ -215,6 +223,7 @@ function TimeFormatRow() {
 }
 
 function DeleteAccountModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { t } = useT();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -234,13 +243,13 @@ function DeleteAccountModal({ visible, onClose }: { visible: boolean; onClose: (
     try {
       const res = await ApiService.post('/api/auth/delete-account/', { password, confirm });
       const data = await res.json();
-      if (!res.ok) return setError(data.errors?.password?.[0] || data.error || 'Could not delete account.');
+      if (!res.ok) return setError(data.errors?.password?.[0] || data.error || t('settings.delFail'));
       await AuthService.logout();
       onClose();
-      Alert.alert('Account deleted', 'Your account has been deleted. We’re sorry to see you go.');
+      Alert.alert(t('settings.deletedTitle'), t('settings.deletedMsg'));
       resetStackTo('/auth/login');
     } catch {
-      setError('Network error');
+      setError(t('common.networkError'));
     } finally {
       setBusy(false);
     }
@@ -250,17 +259,14 @@ function DeleteAccountModal({ visible, onClose }: { visible: boolean; onClose: (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.dialog}>
-          <Text style={styles.dialogTitle}>Delete your account?</Text>
-          <Text style={styles.dialogText}>
-            Your profile, photo, UPI ID and login history are removed and you can’t log in again. Payout and prize records are kept
-            (without your personal details) as required for accounting. Withdraw any balance first — it can’t be recovered.
-          </Text>
-          <TextInput style={styles.input} placeholder="Your password" placeholderTextColor="#ADB5BD" secureTextEntry value={password} onChangeText={setPassword} autoCapitalize="none" />
-          <TextInput style={styles.input} placeholder="Type DELETE to confirm" placeholderTextColor="#ADB5BD" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" />
+          <Text style={styles.dialogTitle}>{t('settings.delTitle')}</Text>
+          <Text style={styles.dialogText}>{t('settings.delText')}</Text>
+          <TextInput style={styles.input} placeholder={t('settings.delPassword')} placeholderTextColor="#ADB5BD" secureTextEntry value={password} onChangeText={setPassword} autoCapitalize="none" />
+          <TextInput style={styles.input} placeholder={t('settings.delConfirm')} placeholderTextColor="#ADB5BD" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.btnRow}>
-            <GradientButton title="Cancel" variant="white" compact onPress={onClose} style={{ flex: 1, backgroundColor: Card.bgSoft }} />
-            <GradientButton title="Delete" variant="danger" compact onPress={remove} loading={busy} disabled={confirm.trim().toUpperCase() !== 'DELETE'} style={{ flex: 1 }} />
+            <GradientButton title={t('common.cancel')} variant="white" compact onPress={onClose} style={{ flex: 1, backgroundColor: Card.bgSoft }} />
+            <GradientButton title={t('settings.delBtn')} variant="danger" compact onPress={remove} loading={busy} disabled={confirm.trim().toUpperCase() !== 'DELETE'} style={{ flex: 1 }} />
           </View>
         </View>
       </KeyboardAvoidingView>

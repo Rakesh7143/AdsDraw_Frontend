@@ -13,6 +13,7 @@ import { IconShape, IconTone } from '@/constants/brand';
 import ApiService from '@/utils/api';
 import { formatDateTime, useTimeFormat } from '@/utils/timeFormat';
 
+import { localeOf, type TKey, useT } from '@/i18n';
 type Item = { id: number; kind: string; title: string; body: string; target: string; created_at: string; read: boolean };
 
 const KIND: Record<string, { icon: string; tone: IconTone }> = {
@@ -35,15 +36,16 @@ const ago = (iso: string, f: any) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return formatDateTime(new Date(iso), f);
 };
-const dayKey = (iso: string) => {
+const dayKey = (iso: string, tt: (k: TKey) => string) => {
   const d = new Date(iso), t = new Date(), y = new Date();
   y.setDate(t.getDate() - 1);
-  if (d.toDateString() === t.toDateString()) return 'Today';
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  if (d.toDateString() === t.toDateString()) return tt('notif.today');
+  if (d.toDateString() === y.toDateString()) return tt('notif.yesterday');
+  return d.toLocaleDateString(localeOf(), { weekday: 'short', day: 'numeric', month: 'short' });
 };
 
 export default function NotificationsScreen() {
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const tf = useTimeFormat();
   const [items, setItems] = useState<Item[] | null>(null);
@@ -95,9 +97,9 @@ export default function NotificationsScreen() {
     setBusy(false);
   };
   const confirmReadAll = () =>
-    Alert.alert('Mark all as read', `Mark ${unread} notification${unread === 1 ? '' : 's'} as read?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Mark as read', onPress: readAll },
+    Alert.alert(t('notif.markAll'), t('notif.markMsg', { n: unread }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('notif.markRead'), onPress: readAll },
     ]);
 
   let last = '';
@@ -107,7 +109,7 @@ export default function NotificationsScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(1); setRefreshing(false); }} tintColor="#FFFFFF" />}
       >
-        <ScreenHeader title="Notifications" subtitle={unread ? `${unread} unread` : 'You’re all caught up'} />
+        <ScreenHeader title={t('notif.title')} subtitle={unread ? t('notif.unread', { n: unread }) : t('notif.caughtUp')} />
         <View style={s.body}>
           {items && items.length ? (
             unread ? (
@@ -116,23 +118,23 @@ export default function NotificationsScreen() {
                 disabled={busy}
                 style={({ pressed }) => [s.markBar, pressed && { opacity: 0.85 }]}
                 accessibilityRole="button"
-                accessibilityLabel={`Mark all ${unread} notifications as read`}
+                accessibilityLabel={t('notif.markAll')}
               >
                 <View style={s.markIcon}>
                   {busy ? <ActivityIndicator size="small" color="#5E72E4" /> : <Ionicons name="checkmark-done" size={18} color="#5E72E4" />}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.markTitle}>Mark all as read</Text>
-                  <Text style={s.markSub}>{unread} unread notification{unread === 1 ? '' : 's'}</Text>
+                  <Text style={s.markTitle}>{t('notif.markAll')}</Text>
+                  <Text style={s.markSub}>{t('notif.unreadN', { n: unread })}</Text>
                 </View>
                 <View style={s.markCount}><Text style={s.markCountText}>{unread > 99 ? '99+' : unread}</Text></View>
               </Pressable>
             ) : (
-              <View style={[s.markBar, s.markDone]} accessibilityLabel="All notifications read">
+              <View style={[s.markBar, s.markDone]} accessibilityLabel={t('notif.allRead')}>
                 <View style={[s.markIcon, { backgroundColor: 'rgba(45,206,137,0.15)' }]}>
                   <Ionicons name="checkmark-circle" size={18} color="#1A8F63" />
                 </View>
-                <Text style={[s.markTitle, { color: '#FFFFFF' }]}>All caught up — everything is read</Text>
+                <Text style={[s.markTitle, { color: '#FFFFFF' }]}>{t('notif.allCaught')}</Text>
               </View>
             )
           ) : null}
@@ -142,22 +144,22 @@ export default function NotificationsScreen() {
             <GlassCard>
               <View style={s.empty}>
                 <View style={s.emptyIcon}><Ionicons name="notifications-outline" size={30} color="#5E72E4" /></View>
-                <Text style={s.emptyTitle}>No notifications yet</Text>
-                <Text style={s.emptyText}>Results, wins, payout updates and offers will show up here.</Text>
+                <Text style={s.emptyTitle}>{t('notif.none')}</Text>
+                <Text style={s.emptyText}>{t('notif.noneText')}</Text>
               </View>
             </GlassCard>
           ) : (
             <>
               {items.map((n) => {
                 const k = KIND[n.kind] || KIND.system;
-                const day = dayKey(n.created_at);
+                const day = dayKey(n.created_at, t);
                 const head = day !== last;
                 last = day;
                 return (
                   <View key={n.id}>
                     {head ? <Text style={s.day}>{day}</Text> : null}
                     <Pressable onPress={() => open(n)} style={({ pressed }) => [s.card, !n.read && s.cardUnread, pressed && { opacity: 0.85 }]}
-                      accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}`}>
+                      accessibilityLabel={`${n.read ? '' : t('notif.unreadPrefix')}${n.title}. ${n.body}`}>
                       <View style={[s.icon, { backgroundColor: IconShape[k.tone].bg }]}>
                         <Ionicons name={k.icon as any} size={19} color={IconShape[k.tone].fg} />
                       </View>
@@ -177,7 +179,7 @@ export default function NotificationsScreen() {
                 );
               })}
               {more ? (
-                <Pressable onPress={() => load(page + 1)} style={s.more}><Text style={s.moreText}>Load older</Text></Pressable>
+                <Pressable onPress={() => load(page + 1)} style={s.more}><Text style={s.moreText}>{t('notif.loadOlder')}</Text></Pressable>
               ) : null}
             </>
           )}

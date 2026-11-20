@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useT } from '@/i18n';
 type Step = { key: string; title: string; sub: string; done: boolean; active: boolean; icon: string; onPress?: () => void };
 
 export default function JourneyCard({ adsWatched, adsNeeded, pick, resultTime, picking, closeLabel = '5:00 PM', onAds, onPick, onResult }: {
@@ -17,19 +18,20 @@ export default function JourneyCard({ adsWatched, adsNeeded, pick, resultTime, p
   onPick: () => void;
   onResult: () => void;
 }) {
+  const { t } = useT();
   const adsDone = adsWatched >= adsNeeded;
   const picked = !!pick;
   const steps: Step[] = [
-    { key: 'ads', title: 'Watch ads', sub: adsDone ? 'Completed' : `${adsWatched}/${adsNeeded} watched`, done: adsDone, active: !adsDone, icon: 'play', onPress: onAds },
-    { key: 'pick', title: 'Pick number', sub: picked ? `You picked #${pick}` : picking ? `Open until ${closeLabel}` : 'Closed for today', done: picked, active: adsDone && !picked && picking, icon: 'locate', onPress: onPick },
-    { key: 'result', title: 'Result', sub: `At ${resultTime}`, done: false, active: picked, icon: 'trophy', onPress: onResult },
+    { key: 'ads', title: t('journey.watchAds'), sub: adsDone ? t('journey.completed') : t('journey.watched', { done: adsWatched, total: adsNeeded }), done: adsDone, active: !adsDone, icon: 'play', onPress: onAds },
+    { key: 'pick', title: t('journey.pickNumber'), sub: picked ? t('journey.youPicked', { n: pick }) : picking ? t('journey.openUntil', { time: closeLabel }) : t('journey.closed'), done: picked, active: adsDone && !picked && picking, icon: 'locate', onPress: onPick },
+    { key: 'result', title: t('journey.result'), sub: t('journey.at', { time: resultTime }), done: false, active: picked, icon: 'trophy', onPress: onResult },
   ];
   const progress = (Number(adsDone) + Number(picked)) / 2;
 
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <Text style={styles.title}>Today’s journey</Text>
+        <Text style={styles.title}>{t('journey.title')}</Text>
         <Text style={styles.pct}>{Math.round(progress * 100)}%</Text>
       </View>
       <View style={styles.track}>

@@ -40,6 +40,7 @@ import { useAppVersion } from '@/utils/appConfig';
 import AuthService from '@/utils/auth';
 import { resetStackTo } from '@/utils/consoleMode';
 import { resetToLogin } from '@/utils/navigation';
+import { localeOf, useT } from '@/i18n';
 
 const AVATAR = 104;
 
@@ -68,6 +69,7 @@ const tap = () => Haptics.selectionAsync().catch(() => {});
 export default function ProfileScreen() {
     const insets = useSafeAreaInsets();
     const version = useAppVersion();
+    const { t, lang } = useT();
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [stats, setStats] = useState<Stats | null>(null);
     const [loading, setLoading] = useState(true);
@@ -119,7 +121,7 @@ export default function ProfileScreen() {
                 resetToLogin();
                 return;
             }
-            Alert.alert('Error', 'Failed to load profile.');
+            Alert.alert(t('common.error'), t('profile.loadFail'));
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -136,7 +138,7 @@ export default function ProfileScreen() {
     const handleSaveUpi = async () => {
         const trimmed = tempUpiId.trim();
         if (!trimmed) {
-            Alert.alert('Invalid', 'Please enter a valid UPI ID');
+            Alert.alert(t('common.error'), t('profile.upiInvalid'));
             return;
         }
         setSavingUpi(true);
@@ -157,16 +159,16 @@ export default function ProfileScreen() {
             if (data.success) {
                 setProfile((p) => (p ? { ...p, upi_id: trimmed, upi_scanner_url: data.upi_scanner_url || undefined } : p));
                 setUpiModalVisible(false);
-                Alert.alert('Saved', data.message);
+                Alert.alert(t('profile.upiSaved'), data.message);
             } else {
-                Alert.alert('Error', data.error || 'Failed to save UPI details');
+                Alert.alert(t('common.error'), data.error || t('profile.upiSaveFail'));
             }
         } catch (error: any) {
             if (error?.message === 'SESSION_EXPIRED') {
                 resetToLogin();
                 return;
             }
-            Alert.alert('Error', 'Network error');
+            Alert.alert(t('common.error'), t('common.networkError'));
         } finally {
             setSavingUpi(false);
         }
@@ -175,7 +177,7 @@ export default function ProfileScreen() {
     const pickQrImage = async () => {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) {
-            Alert.alert('Permission required', 'Gallery access is needed to upload QR code.');
+            Alert.alert(t('profile.permission'), t('profile.galleryNeeded'));
             return;
         }
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
@@ -194,7 +196,7 @@ export default function ProfileScreen() {
         tap();
         try {
             await Share.share({
-                message: `Join me on Roz Pick! Use my referral code: ${profile.referral_id} and get a bonus ₹10!\n\n${WEBSITE_URL}`,
+                message: `${t('profile.shareMsg', { code: profile.referral_id })}\n\n${WEBSITE_URL}`,
             });
         } catch (error) {
             console.log('Share error:', error);
@@ -205,15 +207,15 @@ export default function ProfileScreen() {
         if (!value) return;
         await Clipboard.setStringAsync(value);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        Alert.alert('Copied', `${what} copied to clipboard.`);
+        Alert.alert(t('common.copied'), t('common.copiedMsg', { what }));
     };
 
     // ============ LOGOUT ============
     const handleLogout = () => {
-        Alert.alert('Log out', 'Do you want to log out of Roz Pick on this phone?', [
-            { text: 'Cancel', style: 'cancel' },
+        Alert.alert(t('profile.logout'), t('profile.logoutMsg'), [
+            { text: t('common.cancel'), style: 'cancel' },
             {
-                text: 'Log out',
+                text: t('profile.logout'),
                 style: 'destructive',
                 onPress: async () => {
                     try {
@@ -241,7 +243,7 @@ export default function ProfileScreen() {
     if (loading) {
         return (
             <AppBackground>
-                <ScreenHeader title="Profile" />
+                <ScreenHeader title={t('profile.title')} />
                 <View style={styles.body}>
                     <View style={[styles.hero, { alignItems: 'center' }]}>
                         <View style={[styles.skeletonDark, { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 }]} />
@@ -259,11 +261,11 @@ export default function ProfileScreen() {
     if (!profile) {
         return (
             <AppBackground>
-                <ScreenHeader title="Profile" />
+                <ScreenHeader title={t('profile.title')} />
                 <View style={styles.centered}>
                     <Feather name="alert-circle" size={48} color="#FFFFFF" />
-                    <Text style={styles.errorText}>Profile not available</Text>
-                    <GradientButton title="Retry" onPress={fetchProfile} style={{ minWidth: 160 }} />
+                    <Text style={styles.errorText}>{t('profile.notAvailable')}</Text>
+                    <GradientButton title={t('common.retry')} onPress={fetchProfile} style={{ minWidth: 160 }} />
                 </View>
             </AppBackground>
         );
@@ -271,16 +273,16 @@ export default function ProfileScreen() {
 
     const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username;
     const checklist: { done: boolean; label: string; icon: IconName; onPress: () => void }[] = [
-        { done: !!(profile.first_name && profile.last_name), label: 'Add your full name', icon: 'person-outline', onPress: () => router.push('/profile/edit') },
-        { done: !!profile.profile_pic, label: 'Add a profile photo', icon: 'camera-outline', onPress: photo.openSheet },
-        { done: !!profile.phone_number, label: 'Add your mobile number', icon: 'call-outline', onPress: () => router.push('/profile/edit') },
-        { done: !!profile.upi_id, label: 'Add your UPI ID to get paid', icon: 'wallet-outline', onPress: openUpiModal },
+        { done: !!(profile.first_name && profile.last_name), label: t('profile.stepName'), icon: 'person-outline', onPress: () => router.push('/profile/edit') },
+        { done: !!profile.profile_pic, label: t('profile.stepPhoto'), icon: 'camera-outline', onPress: photo.openSheet },
+        { done: !!profile.phone_number, label: t('profile.stepMobile'), icon: 'call-outline', onPress: () => router.push('/profile/edit') },
+        { done: !!profile.upi_id, label: t('profile.stepUpi'), icon: 'wallet-outline', onPress: openUpiModal },
     ];
     const doneCount = checklist.filter((c) => c.done).length;
     const completion = Math.round((doneCount / checklist.length) * 100);
     const complete = completion === 100;
     const memberSince = profile.date_joined
-        ? new Date(profile.date_joined).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+        ? new Date(profile.date_joined).toLocaleDateString(localeOf(lang), { month: 'short', year: 'numeric' })
         : '';
 
     return (
@@ -301,9 +303,9 @@ export default function ProfileScreen() {
                 }
             >
                 <ScreenHeader
-                    title="Profile"
-                    subtitle="Your account & rewards"
-                    right={<HeaderChip label="Settings" icon={<Ionicons name="settings-outline" size={19} color="#FFFFFF" />} onPress={() => router.push('/settings' as Href)} />}
+                    title={t('profile.title')}
+                    subtitle={t('profile.subtitle')}
+                    right={<HeaderChip label={t('profile.settings')} icon={<Ionicons name="settings-outline" size={19} color="#FFFFFF" />} onPress={() => router.push('/settings' as Href)} />}
                 />
 
                 <View style={styles.body}>
@@ -313,7 +315,7 @@ export default function ProfileScreen() {
                         <View style={[styles.blob, { left: -80, bottom: -90, width: 200, height: 200 }]} />
 
                         <View style={styles.heroTop}>
-                            <Pressable onPress={photo.openSheet} accessibilityLabel="Change profile photo">
+                            <Pressable onPress={photo.openSheet} accessibilityLabel={t('a11y.changePhoto')}>
                                 <LinearGradient colors={BrandGradients.primary} style={styles.avatarRing}>
                                     <View style={styles.avatarInner}>
                                         <Avatar uri={photo.photoUri} name={fullName} size={AVATAR} loading={photo.uploading} />
@@ -329,30 +331,30 @@ export default function ProfileScreen() {
                                     <Text style={styles.name} numberOfLines={1}>{fullName}</Text>
                                     {complete ? <MaterialCommunityIcons name="check-decagram" size={20} color="#7DFFC4" /> : null}
                                 </View>
-                                <Pressable onPress={() => copy(profile.username, 'Username')} hitSlop={6}>
+                                <Pressable onPress={() => copy(profile.username, t('profile.username'))} hitSlop={6}>
                                     <Text style={styles.username}>@{profile.username}</Text>
                                 </Pressable>
                                 <View style={styles.heroChips}>
-                                    {memberSince ? <HeroChip icon="calendar-outline" text={`Since ${memberSince}`} /> : null}
-                                    {stats && stats.streak > 0 ? <HeroChip icon="flame-outline" text={`${stats.streak}-day streak`} /> : null}
+                                    {memberSince ? <HeroChip icon="calendar-outline" text={t('profile.since', { date: memberSince })} /> : null}
+                                    {stats && stats.streak > 0 ? <HeroChip icon="flame-outline" text={t('profile.streak', { n: stats.streak })} /> : null}
                                 </View>
                             </View>
                         </View>
 
                         <View style={styles.heroActions}>
-                            <GradientButton title="Edit profile" variant="white" compact icon={<Feather name="edit-3" size={15} color={Brand.indigo} />}
+                            <GradientButton title={t('profile.editProfile')} variant="white" compact icon={<Feather name="edit-3" size={15} color={Brand.indigo} />}
                                 onPress={() => router.push('/profile/edit')} style={{ flex: 1 }} />
-                            <GradientButton title="Invite" variant="ghost" compact icon={<Feather name="share-2" size={15} color="#FFFFFF" />}
+                            <GradientButton title={t('profile.invite')} variant="ghost" compact icon={<Feather name="share-2" size={15} color="#FFFFFF" />}
                                 onPress={handleShareReferral} style={{ flex: 1 }} />
                         </View>
                     </LinearGradient>
 
                     {/* ─── STATS ────────────────────────────────── */}
                     <View style={styles.statsGrid}>
-                        <StatTile icon="wallet" colors={['#2DCE89', '#2DCECC']} label="Balance" value={stats ? inr(stats.balance) : '—'} onPress={() => router.push('/wallet' as Href)} />
-                        <StatTile icon="trophy" colors={['#FB6340', '#FBB140']} label="Wins" value={stats ? String(stats.wins) : '—'} onPress={() => router.push('/winners' as Href)} />
-                        <StatTile icon="dice-5" colors={['#5E72E4', '#825EE4']} label="Picks played" value={stats ? String(stats.plays) : '—'} onPress={() => router.push('/wallet' as Href)} />
-                        <StatTile icon="account-group" colors={['#11CDEF', '#1171EF']} label="Friends" value={String(refStats.friends)} onPress={() => router.push('/referral')} />
+                        <StatTile icon="wallet" colors={['#2DCE89', '#2DCECC']} label={t('profile.balance')} value={stats ? inr(stats.balance) : '—'} onPress={() => router.push('/wallet' as Href)} />
+                        <StatTile icon="trophy" colors={['#FB6340', '#FBB140']} label={t('profile.wins')} value={stats ? String(stats.wins) : '—'} onPress={() => router.push('/winners' as Href)} />
+                        <StatTile icon="dice-5" colors={['#5E72E4', '#825EE4']} label={t('profile.picksPlayed')} value={stats ? String(stats.plays) : '—'} onPress={() => router.push('/wallet' as Href)} />
+                        <StatTile icon="account-group" colors={['#11CDEF', '#1171EF']} label={t('profile.friends')} value={String(refStats.friends)} onPress={() => router.push('/referral')} />
                     </View>
 
                     {/* ─── PROFILE STRENGTH ─────────────────────── */}
@@ -363,8 +365,8 @@ export default function ProfileScreen() {
                                     <Text style={styles.strengthPct}>{completion}%</Text>
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.cardTitle}>Complete your profile</Text>
-                                    <Text style={styles.cardSub}>{checklist.length - doneCount} step{checklist.length - doneCount === 1 ? '' : 's'} left · faster, smoother payouts</Text>
+                                    <Text style={styles.cardTitle}>{t('profile.completeTitle')}</Text>
+                                    <Text style={styles.cardSub}>{t('profile.stepsLeft', { n: checklist.length - doneCount })}</Text>
                                 </View>
                             </View>
                             <View style={styles.progressTrack}>
@@ -385,13 +387,13 @@ export default function ProfileScreen() {
                     {/* ─── ADMIN SWITCH (admins only) ─── */}
                     {profile.is_admin ? (
                         <>
-                            <SectionTitle title="Admin" />
+                            <SectionTitle title={t('profile.admin')} />
                             <AdminConsoleCard />
                         </>
                     ) : null}
 
                     {/* ─── PAYOUT CARD ──────────────────────────── */}
-                    <SectionTitle title="Payout method" />
+                    <SectionTitle title={t('profile.payout')} />
                     {profile.upi_id ? (
                         <LinearGradient colors={['#172B4D', '#2B3F8F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.payCard}>
                             <View style={[styles.blob, { right: -40, top: -60, width: 170, height: 170, backgroundColor: 'rgba(130,94,228,0.35)' }]} />
@@ -399,7 +401,7 @@ export default function ProfileScreen() {
                                 <View style={styles.payChip}><MaterialCommunityIcons name="integrated-circuit-chip" size={22} color="#E8C45A" /></View>
                                 <Text style={styles.payBrand}>UPI</Text>
                             </View>
-                            <Text style={styles.payLabel}>Winnings are paid to</Text>
+                            <Text style={styles.payLabel}>{t('profile.paidTo')}</Text>
                             <Text style={styles.payId} numberOfLines={1} adjustsFontSizeToFit>{profile.upi_id}</Text>
                             <View style={styles.payBottom}>
                                 <Text style={styles.payName} numberOfLines={1}>{fullName.toUpperCase()}</Text>
@@ -408,11 +410,11 @@ export default function ProfileScreen() {
                             <View style={styles.payActions}>
                                 <Pressable onPress={openUpiModal} style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.7 }]}>
                                     <Feather name="edit-2" size={14} color="#FFFFFF" />
-                                    <Text style={styles.payBtnText}>Change</Text>
+                                    <Text style={styles.payBtnText}>{t('profile.change')}</Text>
                                 </Pressable>
-                                <Pressable onPress={() => copy(profile.upi_id, 'UPI ID')} style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.7 }]}>
+                                <Pressable onPress={() => copy(profile.upi_id, t('profile.upiId'))} style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.7 }]}>
                                     <Feather name="copy" size={14} color="#FFFFFF" />
-                                    <Text style={styles.payBtnText}>Copy</Text>
+                                    <Text style={styles.payBtnText}>{t('profile.copy')}</Text>
                                 </Pressable>
                             </View>
                         </LinearGradient>
@@ -422,15 +424,15 @@ export default function ProfileScreen() {
                                 <MaterialCommunityIcons name="qrcode-scan" size={26} color={IconShape.success.fg} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.cardTitle}>Add your UPI ID</Text>
-                                <Text style={styles.cardSub}>Needed to withdraw your winnings.</Text>
+                                <Text style={styles.cardTitle}>{t('profile.addUpi')}</Text>
+                                <Text style={styles.cardSub}>{t('profile.addUpiHint')}</Text>
                             </View>
                             <Feather name="plus-circle" size={24} color={Brand.indigo} />
                         </Pressable>
                     )}
 
                     {/* ─── INVITE ───────────────────────────────── */}
-                    <SectionTitle title="Invite & earn" action="Details" onAction={() => router.push('/referral')} />
+                    <SectionTitle title={t('profile.inviteEarn')} action={t('common.details')} onAction={() => router.push('/referral')} />
                     <View style={styles.inviteCard}>
                         <LinearGradient colors={['#F5365C', '#F56036']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
                         <View style={[styles.blob, { right: -50, top: -50, width: 160, height: 160 }]} />
@@ -439,51 +441,51 @@ export default function ProfileScreen() {
                                 <MaterialCommunityIcons name="gift-outline" size={24} color="#FFFFFF" />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.inviteTitle}>Invite friends, earn ₹10 each</Text>
-                                <Text style={styles.inviteHint}>{refStats.friends} joined · {inr(refStats.earned)} earned</Text>
+                                <Text style={styles.inviteTitle}>{t('profile.inviteTitle')}</Text>
+                                <Text style={styles.inviteHint}>{t('profile.inviteStats', { n: refStats.friends, amount: inr(refStats.earned) })}</Text>
                             </View>
                         </View>
-                        <Pressable onPress={() => copy(profile.referral_id, `Referral code ${profile.referral_id}`)} style={({ pressed }) => [styles.codeBox, pressed && { opacity: 0.8 }]}>
-                            <Text style={styles.codeLabel}>YOUR CODE</Text>
+                        <Pressable onPress={() => copy(profile.referral_id, t('profile.referralCode', { code: profile.referral_id }))} style={({ pressed }) => [styles.codeBox, pressed && { opacity: 0.8 }]}>
+                            <Text style={styles.codeLabel}>{t('profile.yourCode')}</Text>
                             <Text style={styles.inviteCode} numberOfLines={1} adjustsFontSizeToFit>{profile.referral_id}</Text>
-                            <View style={styles.copyHint}><Feather name="copy" size={13} color="#FFFFFF" /><Text style={styles.copyHintText}>Tap to copy</Text></View>
+                            <View style={styles.copyHint}><Feather name="copy" size={13} color="#FFFFFF" /><Text style={styles.copyHintText}>{t('profile.tapToCopy')}</Text></View>
                         </Pressable>
-                        <GradientButton title="Share invite" variant="white" compact icon={<Feather name="share-2" size={15} color={Brand.indigo} />}
+                        <GradientButton title={t('profile.shareInvite')} variant="white" compact icon={<Feather name="share-2" size={15} color={Brand.indigo} />}
                             onPress={handleShareReferral} style={{ marginTop: 14 }} />
                     </View>
 
                     {/* ─── PERSONAL DETAILS ─────────────────────── */}
-                    <SectionTitle title="Personal details" action="Edit" onAction={() => router.push('/profile/edit')} />
+                    <SectionTitle title={t('profile.personal')} action={t('common.edit')} onAction={() => router.push('/profile/edit')} />
                     <View style={[styles.card, { padding: 0 }]}>
-                        <InfoRow tone="primary" icon="person-outline" label="Full name" value={[profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'Not added'} muted={!profile.first_name} />
-                        <InfoRow tone="info" icon="at-outline" label="Username" value={`@${profile.username}`} onCopy={() => copy(profile.username, 'Username')} />
-                        <InfoRow tone="warning" icon="mail-outline" label="Email" value={profile.email || '—'} badge={profile.email ? 'Verified' : undefined} />
-                        <InfoRow tone="success" icon="call-outline" label="Mobile" value={profile.phone_number || 'Not added'} muted={!profile.phone_number} last />
+                        <InfoRow tone="primary" icon="person-outline" label={t('profile.fullName')} value={[profile.first_name, profile.last_name].filter(Boolean).join(' ') || t('common.notAdded')} muted={!profile.first_name} />
+                        <InfoRow tone="info" icon="at-outline" label={t('profile.username')} value={`@${profile.username}`} onCopy={() => copy(profile.username, t('profile.username'))} />
+                        <InfoRow tone="warning" icon="mail-outline" label={t('profile.email')} value={profile.email || '—'} badge={profile.email ? t('profile.verified') : undefined} />
+                        <InfoRow tone="success" icon="call-outline" label={t('profile.mobile')} value={profile.phone_number || t('common.notAdded')} muted={!profile.phone_number} last />
                     </View>
 
                     {/* ─── QUICK LINKS ──────────────────────────── */}
-                    <SectionTitle title="Shortcuts" />
+                    <SectionTitle title={t('profile.shortcuts')} />
                     <View style={styles.linkGrid}>
-                        <LinkTile icon="wallet-outline" tone="success" label="Wallet" onPress={() => router.push('/wallet' as Href)} />
-                        <LinkTile icon="people-outline" tone="danger" label="Referrals" onPress={() => router.push('/referral')} />
-                        <LinkTile icon="settings-outline" tone="primary" label="Settings" onPress={() => router.push('/settings' as Href)} />
-                        <LinkTile icon="chatbubbles-outline" tone="info" label="Help" onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Roz%20Pick%20help`)} />
+                        <LinkTile icon="wallet-outline" tone="success" label={t('profile.wallet')} onPress={() => router.push('/wallet' as Href)} />
+                        <LinkTile icon="people-outline" tone="danger" label={t('profile.referrals')} onPress={() => router.push('/referral')} />
+                        <LinkTile icon="settings-outline" tone="primary" label={t('profile.settings')} onPress={() => router.push('/settings' as Href)} />
+                        <LinkTile icon="chatbubbles-outline" tone="info" label={t('profile.help')} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Roz%20Pick%20help`)} />
                     </View>
 
                     <View style={[styles.card, { padding: 0, marginTop: 12 }]}>
-                        <LinkRow tone="primary" icon="shield-checkmark-outline" label="Privacy Policy" onPress={() => router.push('/profile/privacy-policy')} />
-                        <LinkRow tone="default" icon="document-text-outline" label="Terms & Conditions" onPress={() => router.push('/profile/terms')} />
-                        <LinkRow tone="info" icon="information-circle-outline" label="About Roz Pick" onPress={() => router.push('/settings/about' as Href)} last />
+                        <LinkRow tone="primary" icon="shield-checkmark-outline" label={t('settings.privacyPolicy')} onPress={() => router.push('/profile/privacy-policy')} />
+                        <LinkRow tone="default" icon="document-text-outline" label={t('settings.terms')} onPress={() => router.push('/profile/terms')} />
+                        <LinkRow tone="info" icon="information-circle-outline" label={t('settings.about')} onPress={() => router.push('/settings/about' as Href)} last />
                     </View>
 
-                    <Pressable onPress={handleLogout} accessibilityRole="button" accessibilityLabel="Log out"
+                    <Pressable onPress={handleLogout} accessibilityRole="button" accessibilityLabel={t('profile.logout')}
                         style={({ pressed }) => [styles.logout, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
                         <View style={styles.logoutIcon}>
                             <Feather name="log-out" size={18} color="#FFFFFF" />
                         </View>
-                        <Text style={styles.logoutText}>Log out</Text>
+                        <Text style={styles.logoutText}>{t('profile.logout')}</Text>
                     </Pressable>
-                    <Text style={styles.footer}>Roz Pick · Version {version}</Text>
+                    <Text style={styles.footer}>{t('settings.footer', { v: version })}</Text>
                 </View>
             </ScrollView>
 
@@ -496,8 +498,8 @@ export default function ProfileScreen() {
                         <View style={[styles.iconBadge, { width: 52, height: 52, backgroundColor: IconShape.info.bg }]}>
                             <MaterialCommunityIcons name="bank-transfer" size={24} color={IconShape.info.fg} />
                         </View>
-                        <Text style={styles.modalTitle}>{profile.upi_id ? 'Update UPI ID' : 'Add UPI ID'}</Text>
-                        <Text style={styles.modalSubtitle}>Winnings are paid to this UPI ID.</Text>
+                        <Text style={styles.modalTitle}>{profile.upi_id ? t('profile.upiUpdate') : t('profile.upiAdd')}</Text>
+                        <Text style={styles.modalSubtitle}>{t('profile.upiModalSub')}</Text>
 
                         <View style={styles.inputWrapper}>
                             <Ionicons name="card-outline" size={18} color={Card.muted} />
@@ -518,14 +520,14 @@ export default function ProfileScreen() {
                             ) : (
                                 <MaterialCommunityIcons name="qrcode-plus" size={28} color={Brand.indigo} />
                             )}
-                            <Text style={styles.uploadText}>{tempImageUri ? 'Change QR image' : 'Upload QR image (optional)'}</Text>
+                            <Text style={styles.uploadText}>{tempImageUri ? t('profile.qrChange') : t('profile.qrUpload')}</Text>
                         </Pressable>
 
                         <View style={styles.modalBtnRow}>
                             <Pressable onPress={() => setUpiModalVisible(false)} style={styles.cancelBtn}>
-                                <Text style={styles.cancelText}>Cancel</Text>
+                                <Text style={styles.cancelText}>{t('common.cancel')}</Text>
                             </Pressable>
-                            <GradientButton title="Save" compact onPress={handleSaveUpi} loading={savingUpi} style={{ flex: 1 }} />
+                            <GradientButton title={t('common.save')} compact onPress={handleSaveUpi} loading={savingUpi} style={{ flex: 1 }} />
                         </View>
                     </View>
                 </KeyboardAvoidingView>

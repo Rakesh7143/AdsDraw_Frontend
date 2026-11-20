@@ -24,6 +24,7 @@ import { deviceHeaders } from '@/utils/device';
 import AppBackground from '@/components/ui/AppBackground';
 import LegalConsent from '@/components/legal/LegalConsent';
 import AppLogo from '@/components/ui/AppLogo';
+import { translate as tr, useT } from '@/i18n';
 import PasswordField from '@/components/ui/PasswordField';
 import { Brand } from '@/constants/brand';
 import { useAppVersion } from '@/utils/appConfig';
@@ -53,6 +54,7 @@ const Theme = {
 };
 
 export default function LoginScreen() {
+  const { t } = useT();
   // Form state
   const version = useAppVersion(); // admin-set display version, else the installed one
   const [loginInput, setLoginInput] = useState("");
@@ -82,7 +84,7 @@ export default function LoginScreen() {
     if (result.success) {
       router.replace(result.isAdmin ? "/admin" : "/dashboard");
     } else {
-      setGeneralError(result.error || "Google sign-in failed.");
+      setGeneralError(result.error || tr('auth.googleFail'));
     }
     setLoading(false);
   };
@@ -133,12 +135,12 @@ export default function LoginScreen() {
           setFieldErrors(errors);
         } else {
           setGeneralError(
-            data.message || "Login failed. Please check your credentials."
+            data.message || tr('auth.loginFail')
           );
         }
       }
     } catch (error) {
-      setGeneralError("Network error. Please try again.");
+      setGeneralError(tr('auth.netTry'));
     } finally {
       setLoading(false);
     }
@@ -157,15 +159,13 @@ export default function LoginScreen() {
         {/* Header Section */}
         <View style={styles.headerSection}>
           <AppLogo size={84} wordmark="below" />
-          <Text style={styles.tagline}>Pick. Predict. Win.</Text>
+          <Text style={styles.tagline}>{t('brand.taglineShort')}</Text>
         </View>
 
         {/* Glass Card */}
         <View style={styles.card}>
-          <Text style={styles.title}>Welcome Back</Text>
-          <Text style={styles.subtitle}>
-            Login to continue your winning journey.
-          </Text>
+          <Text style={styles.title}>{t('auth.welcome')}</Text>
+          <Text style={styles.subtitle}>{t('auth.loginSub')}</Text>
 
           {/* General error */}
           {generalError !== "" && (
@@ -177,7 +177,7 @@ export default function LoginScreen() {
 
           {/* Login input (username or email) */}
           <View style={styles.fieldContainer}>
-            <Text style={styles.label}>Username or Email</Text>
+            <Text style={styles.label}>{t('auth.userOrEmail')}</Text>
             <View style={styles.inputWrapper}>
               <Feather
                 name="user"
@@ -187,7 +187,7 @@ export default function LoginScreen() {
               />
               <TextInput
                 style={styles.input}
-                placeholder="Enter username or email"
+                placeholder={t('auth.userOrEmailPh')}
                 placeholderTextColor={Theme.textMuted}
                 value={loginInput}
                 onChangeText={setLoginInput}
@@ -203,9 +203,9 @@ export default function LoginScreen() {
 
           {/* Password */}
           <PasswordField
-            label="Password"
+            label={t('auth.password')}
             mode="login"
-            placeholder="Enter your password"
+            placeholder={t('auth.passwordPh')}
             value={password}
             onChangeText={setPassword}
             error={fieldErrors.password}
@@ -225,12 +225,12 @@ export default function LoginScreen() {
                 }}
                 thumbColor={rememberMe ? Theme.bgPrimary : "#f4f3f4"}
               />
-              <Text style={styles.rememberText}>Remember me</Text>
+              <Text style={styles.rememberText}>{t('auth.remember')}</Text>
             </View>
             <TouchableOpacity
               onPress={() => router.push("/auth/forgot-password")}
             >
-              <Text style={styles.forgotPassword}>Forgot Password?</Text>
+              <Text style={styles.forgotPassword}>{t('auth.forgot')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -250,7 +250,7 @@ export default function LoginScreen() {
               {loading ? (
                 <ActivityIndicator color={Theme.bgPrimary} />
               ) : (
-                <Text style={styles.primaryBtnText}>Login</Text>
+                <Text style={styles.primaryBtnText}>{t('auth.login')}</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>
@@ -270,9 +270,9 @@ export default function LoginScreen() {
             style={styles.googleBtn}
           >
             <MaterialCommunityIcons name="google" size={20} color={Theme.textPrimary} />
-            <Text style={styles.googleBtnText}>Continue with Google</Text>
+            <Text style={styles.googleBtnText}>{t('auth.google')}</Text>
           </TouchableOpacity>
-          <LegalConsent action="continuing" />
+          <LegalConsent />
 
           {/* Register Link */}
           <TouchableOpacity
@@ -280,12 +280,12 @@ export default function LoginScreen() {
             onPress={() => router.push("/auth/register")}
             style={styles.registerBtn}
           >
-            <Text style={styles.registerBtnText}>Create Free Account</Text>
+            <Text style={styles.registerBtnText}>{t('auth.createFree')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Version */}
-        <Text style={styles.versionText}>Version {version}</Text>
+        <Text style={styles.versionText}>{t('common.version', { v: version })}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
     </AppBackground>

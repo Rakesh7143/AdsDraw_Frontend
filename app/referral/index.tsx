@@ -18,6 +18,7 @@ import { WEBSITE_URL } from '@/constants/config';
 import ApiService from '../../utils/api';
 import { resetToLogin } from '@/utils/navigation';
 
+import { translate as tr, useT } from '@/i18n';
 // Mirrors backend settings.REFERRAL_* values
 const SIGNUP_BONUS = 10;
 const ACTIVE_BONUS = 40;
@@ -37,6 +38,7 @@ type ReferredUser = {
 type Leader = { rank: number; username: string; referral_count?: number; earnings: number };
 
 export default function ReferralScreen() {
+  const { t } = useT();
     const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -70,7 +72,7 @@ export default function ReferralScreen() {
                 setRefCode(usersData.referral_code || '');
                 setUsers(usersData.referred_users || []);
             } else {
-                setError(usersData?.error || 'Unable to load referral data');
+                setError(usersData?.error || tr('ref.loadFail'));
                 setUsers([]);
             }
             if (lbData?.success) setLeaderboard(lbData.leaderboard || []);
@@ -79,7 +81,7 @@ export default function ReferralScreen() {
                 resetToLogin();
                 return;
             }
-            if (mounted.current) setError('Network error – please check your connection.');
+            if (mounted.current) setError(tr('ref.networkFail'));
         } finally {
             if (mounted.current) {
                 setLoading(false);
@@ -99,16 +101,16 @@ export default function ReferralScreen() {
 
     const totalEarned = users.reduce((sum, u) => sum + Number(u.earned || 0), 0);
     const activeFriends = users.filter((u) => u.activity_reward_paid).length;
-    const message = `Join me on Roz Pick! Use my code ${refCode} when you sign up and start winning daily.\n\n${WEBSITE_URL}`;
+    const message = `${tr('ref.shareMsg', { code: refCode })}\n\n${WEBSITE_URL}`;
 
     const copyCode = async () => {
         if (!refCode) return;
         await Clipboard.setStringAsync(refCode);
-        Alert.alert('Copied', `Code ${refCode} copied to clipboard.`);
+        Alert.alert(tr('common.copied'), tr('dash.codeCopied', { code: refCode }));
     };
     const shareAny = () => refCode && Share.share({ message }).catch(() => {});
     const shareWhatsApp = () =>
-        refCode && Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert('WhatsApp', 'WhatsApp is not installed'));
+        refCode && Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert('WhatsApp', tr('dash.noWhatsapp')));
 
     return (
         <AppBackground>
@@ -127,7 +129,7 @@ export default function ReferralScreen() {
                     />
                 }
             >
-                <ScreenHeader title="Invite & Earn" subtitle="Share your code, earn rewards" />
+                <ScreenHeader title={t('ref.title')} subtitle={t('ref.subtitle')} />
 
                 <View style={styles.body}>
                     {/* ─── HERO: code + share ─── */}
@@ -141,21 +143,21 @@ export default function ReferralScreen() {
                                 <MaterialCommunityIcons name="gift-outline" size={26} color="#FFFFFF" />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.heroTitle}>Earn up to ₹{SIGNUP_BONUS + ACTIVE_BONUS + WITHDRAW_BONUS}</Text>
-                                <Text style={styles.heroSub}>for every friend you invite</Text>
+                                <Text style={styles.heroTitle}>{t('ref.earnUpTo', { amount: SIGNUP_BONUS + ACTIVE_BONUS + WITHDRAW_BONUS })}</Text>
+                                <Text style={styles.heroSub}>{t('ref.perFriend')}</Text>
                             </View>
                         </View>
 
                         <Pressable onPress={copyCode} style={({ pressed }) => [styles.codeBox, pressed && { opacity: 0.85 }]}>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.codeLabel}>YOUR CODE</Text>
+                                <Text style={styles.codeLabel}>{t('profile.yourCode')}</Text>
                                 <Text style={styles.code} numberOfLines={1} adjustsFontSizeToFit>
                                     {loading ? '········' : refCode || '—'}
                                 </Text>
                             </View>
                             <View style={styles.copyChip}>
                                 <Feather name="copy" size={14} color="#F5365C" />
-                                <Text style={styles.copyText}>Copy</Text>
+                                <Text style={styles.copyText}>{t('profile.copy')}</Text>
                             </View>
                         </Pressable>
 
@@ -169,7 +171,7 @@ export default function ReferralScreen() {
                                 style={{ flex: 1 }}
                             />
                             <GradientButton
-                                title="More"
+                                title={t('ref.more')}
                                 variant="ghost"
                                 compact
                                 icon={<Feather name="share-2" size={15} color="#FFFFFF" />}
@@ -182,23 +184,23 @@ export default function ReferralScreen() {
                     <Animated.View style={{ opacity: fade }}>
                         {/* ─── STATS ─── */}
                         <View style={styles.statsRow}>
-                            <StatCard tone="primary" icon="people" value={String(users.length)} label="Friends invited" />
-                            <StatCard tone="success" icon="cash" value={`₹${totalEarned.toFixed(0)}`} label="Total earned" />
-                            <StatCard tone="warning" icon="flash" value={String(activeFriends)} label="Active friends" />
+                            <StatCard tone="primary" icon="people" value={String(users.length)} label={t('ref.invited')} />
+                            <StatCard tone="success" icon="cash" value={`₹${totalEarned.toFixed(0)}`} label={t('wallet.totalEarned')} />
+                            <StatCard tone="warning" icon="flash" value={String(activeFriends)} label={t('ref.active')} />
                         </View>
 
                         {/* ─── HOW IT WORKS (timeline) ─── */}
-                        <Text style={styles.sectionTitle}>How it works</Text>
+                        <Text style={styles.sectionTitle}>{t('ref.how')}</Text>
                         <GlassCard>
-                            <Step n={1} tone="primary" icon="share-social" title="Share your code" desc="Send it on WhatsApp or any app." />
-                            <Step n={2} tone="success" icon="person-add" title={`₹${SIGNUP_BONUS} when they join`} desc="Credited instantly when your friend signs up with your code." />
-                            <Step n={3} tone="warning" icon="calendar" title={`₹${ACTIVE_BONUS} after ${ACTIVE_DAYS} active days`} desc={`Your friend plays on ${ACTIVE_DAYS} different days.`} />
-                            <Step n={4} tone="gold" icon="trophy" title={`₹${WITHDRAW_BONUS} on first withdrawal`} desc="Paid when your friend makes their first withdrawal." last />
+                            <Step n={1} tone="primary" icon="share-social" title={t('ref.s1')} desc={t('ref.s1d')} />
+                            <Step n={2} tone="success" icon="person-add" title={t('ref.s2', { amount: SIGNUP_BONUS })} desc={t('ref.s2d')} />
+                            <Step n={3} tone="warning" icon="calendar" title={t('ref.s3', { amount: ACTIVE_BONUS, days: ACTIVE_DAYS })} desc={t('ref.s3d', { days: ACTIVE_DAYS })} />
+                            <Step n={4} tone="gold" icon="trophy" title={t('ref.s4', { amount: WITHDRAW_BONUS })} desc={t('ref.s4d')} last />
                         </GlassCard>
 
                         {/* ─── MY REFERRALS ─── */}
                         <View style={styles.sectionHead}>
-                            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>My referrals</Text>
+                            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>{t('ref.mine')}</Text>
                             <View style={styles.countPill}>
                                 <Text style={styles.countText}>{users.length}</Text>
                             </View>
@@ -225,9 +227,9 @@ export default function ReferralScreen() {
                                     <View style={[styles.emptyIcon, { backgroundColor: IconShape.primary.bg }]}>
                                         <MaterialCommunityIcons name="account-group-outline" size={30} color={IconShape.primary.fg} />
                                     </View>
-                                    <Text style={styles.emptyTitle}>No referrals yet</Text>
-                                    <Text style={styles.emptyText}>Share your code — friends who join will show up here.</Text>
-                                    <GradientButton title="Share my code" compact onPress={shareAny} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+                                    <Text style={styles.emptyTitle}>{t('ref.none')}</Text>
+                                    <Text style={styles.emptyText}>{t('ref.noneText')}</Text>
+                                    <GradientButton title={t('ref.shareMine')} compact onPress={shareAny} style={{ alignSelf: 'stretch', marginTop: 12 }} />
                                 </View>
                             ) : (
                                 users.map((u, idx) => {
@@ -239,12 +241,12 @@ export default function ReferralScreen() {
                                             <View style={{ flex: 1 }}>
                                                 <Text style={styles.userName} numberOfLines={1}>{u.name || u.username}</Text>
                                                 <Text style={styles.userMeta} numberOfLines={1}>
-                                                    @{u.username}{u.joined_date ? ` · joined ${u.joined_date}` : ''}
+                                                    @{u.username}{u.joined_date ? t('ref.joined', { date: u.joined_date }) : ''}
                                                 </Text>
                                                 {u.activity_reward_paid ? (
                                                     <View style={styles.doneTag}>
                                                         <Ionicons name="checkmark-circle" size={12} color="#1A8F63" />
-                                                        <Text style={styles.doneText}>Active bonus earned</Text>
+                                                        <Text style={styles.doneText}>{t('ref.activeEarned')}</Text>
                                                     </View>
                                                 ) : (
                                                     <View style={styles.dayRow}>
@@ -256,7 +258,7 @@ export default function ReferralScreen() {
                                                                 style={[styles.dayFill, { width: `${Math.max(4, (days / need) * 100)}%` }]}
                                                             />
                                                         </View>
-                                                        <Text style={styles.dayText}>{days}/{need} days</Text>
+                                                        <Text style={styles.dayText}>{t('ref.days', { done: days, need })}</Text>
                                                     </View>
                                                 )}
                                             </View>
@@ -270,7 +272,7 @@ export default function ReferralScreen() {
                         {/* ─── LEADERBOARD ─── */}
                         {leaderboard.length > 0 && (
                             <>
-                                <Text style={styles.sectionTitle}>Top referrers</Text>
+                                <Text style={styles.sectionTitle}>{t('ref.top')}</Text>
                                 <GlassCard padded={false}>
                                     {leaderboard.slice(0, 5).map((l, idx) => (
                                         <View key={idx} style={[styles.lbRow, idx < Math.min(leaderboard.length, 5) - 1 && styles.divider]}>

@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { translate as tr } from '@/i18n';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -18,7 +19,7 @@ export function useProfilePhoto(currentUrl: string | null | undefined, onUpdated
       router.replace('/auth/login');
       return;
     }
-    Alert.alert('Photo not updated', error?.message || 'Please try again.');
+    Alert.alert(tr('photo.failTitle'), error?.message || tr('common.tryAgain'));
   };
 
   const choose = useCallback(
@@ -46,10 +47,10 @@ export function useProfilePhoto(currentUrl: string | null | undefined, onUpdated
 
   const remove = useCallback(() => {
     setSheetVisible(false);
-    Alert.alert('Remove photo?', 'Your initials will be shown instead.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(tr('photo.removeTitle'), tr('photo.removeMsg'), [
+      { text: tr('common.cancel'), style: 'cancel' },
       {
-        text: 'Remove',
+        text: tr('common.remove'),
         style: 'destructive',
         onPress: async () => {
           setUploading(true);

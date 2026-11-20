@@ -4,14 +4,15 @@ import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, TextInputProp
 
 import { Brand, Card } from '@/constants/brand';
 
+import { translate as tr, useT } from '@/i18n';
 /** Mirrors the Django AUTH_PASSWORD_VALIDATORS on the backend. */
 export function passwordRules(pw: string, confirm?: string) {
   const rules = [
-    { label: 'At least 8 characters', ok: pw.length >= 8 },
-    { label: 'Not only numbers', ok: pw.length > 0 && !/^\d+$/.test(pw) },
-    { label: 'Not a common password (e.g. password123)', ok: pw.length >= 8 && !COMMON.has(pw.toLowerCase()) },
+    { label: tr('pw.rule8'), ok: pw.length >= 8 },
+    { label: tr('pw.ruleNum'), ok: pw.length > 0 && !/^\d+$/.test(pw) },
+    { label: tr('pw.ruleCommon'), ok: pw.length >= 8 && !COMMON.has(pw.toLowerCase()) },
   ];
-  if (confirm !== undefined) rules.push({ label: 'Both passwords match', ok: pw.length > 0 && pw === confirm });
+  if (confirm !== undefined) rules.push({ label: tr('pw.ruleMatch'), ok: pw.length > 0 && pw === confirm });
   return rules;
 }
 
@@ -30,6 +31,7 @@ type Props = Omit<TextInputProps, 'secureTextEntry'> & {
 };
 
 export default function PasswordField({ label, value, mode = 'create', compareTo, error, style, ...input }: Props) {
+  const { t } = useT();
   const [visible, setVisible] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -46,7 +48,7 @@ export default function PasswordField({ label, value, mode = 'create', compareTo
 
   const rules =
     mode === 'create' ? passwordRules(value, compareTo) :
-    mode === 'confirm' ? [{ label: 'Both passwords match', ok: value.length > 0 && value === compareTo }] :
+    mode === 'confirm' ? [{ label: tr('pw.ruleMatch'), ok: value.length > 0 && value === compareTo }] :
     [];
   const passed = rules.filter((r) => r.ok).length;
   const strength = mode === 'create' ? passed / Math.max(rules.length, 1) : 0;
@@ -87,7 +89,7 @@ export default function PasswordField({ label, value, mode = 'create', compareTo
             input.onBlur?.(e);
           }}
         />
-        <Pressable onPress={() => setVisible((v) => !v)} hitSlop={10} accessibilityLabel={visible ? 'Hide password' : 'Show password'}>
+        <Pressable onPress={() => setVisible((v) => !v)} hitSlop={10} accessibilityLabel={visible ? t('pw.hide') : t('pw.show')}>
           <Feather name={visible ? 'eye-off' : 'eye'} size={18} color={Card.muted} />
         </Pressable>
       </View>
@@ -109,13 +111,13 @@ export default function PasswordField({ label, value, mode = 'create', compareTo
         >
           {mode === 'login' ? (
             <>
-              <Tip text="Passwords are case-sensitive." />
-              <Tip text="Use the password you created when signing up." />
-              <Tip text='Forgot it? Tap "Forgot Password?" to reset by email OTP.' />
+              <Tip text={t('pw.tipCase')} />
+              <Tip text={t('pw.tipSame')} />
+              <Tip text={t('pw.tipForgot')} />
             </>
           ) : (
             <>
-              <Text style={styles.infoTitle}>{mode === 'confirm' ? 'Re-enter your password' : 'Your password must have'}</Text>
+              <Text style={styles.infoTitle}>{mode === 'confirm' ? t('pw.reenter') : t('pw.mustHave')}</Text>
               {rules.map((r) => (
                 <View key={r.label} style={styles.ruleRow}>
                   <Ionicons
@@ -126,7 +128,7 @@ export default function PasswordField({ label, value, mode = 'create', compareTo
                   <Text style={[styles.ruleText, r.ok && { color: Card.title }]}>{r.label}</Text>
                 </View>
               ))}
-              {mode === 'create' && <Text style={styles.infoFoot}>Also avoid your name, username or email.</Text>}
+              {mode === 'create' && <Text style={styles.infoFoot}>{t('pw.avoidName')}</Text>}
             </>
           )}
         </Animated.View>

@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { isAppLockEnabled, setAppLock } from '@/components/AppLockGate';
+import { defaultLang, getLang, LANGUAGES, setLang } from '@/i18n';
 import { getTimeFormatNow, setTimeFormat } from './timeFormat';
 
 /** Keys/prefixes of device preferences. Ad-pacing timers are NOT preferences (anti-abuse) and stay. */
@@ -13,6 +14,7 @@ export const DEFAULT_PREFS = { timeFormat: '12h' as const, appLock: false, gameS
 /** What differs from the defaults right now (for the confirmation text). */
 export async function changedPreferences(): Promise<string[]> {
   const out: string[] = [];
+  if (getLang() !== defaultLang()) out.push(LANGUAGES.find((l) => l.code === getLang())?.native || 'Language');
   if (getTimeFormatNow() !== DEFAULT_PREFS.timeFormat) out.push('24-hour clock');
   if (await isAppLockEnabled().catch(() => false)) out.push('App lock');
   try {
@@ -25,6 +27,7 @@ export async function changedPreferences(): Promise<string[]> {
 /** Put every device preference back to its default. */
 export async function resetUserPreferences() {
   await setTimeFormat(DEFAULT_PREFS.timeFormat);
+  await setLang(defaultLang());
   await setAppLock(false); // turning it off never needs a biometric check
   try {
     const keys = (await AsyncStorage.getAllKeys()).filter((k) => PREF_PREFIXES.some((p) => k.startsWith(p)));

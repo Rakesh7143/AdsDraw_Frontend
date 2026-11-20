@@ -1,4 +1,4 @@
-// app/games/history.tsx — "My game history": the player's own activity as charts.
+// app/games/history.tsx — My game history
 //  - daily activity bars (plays / minutes / coins, last 7 / 14 / 30 days), tap a bar for the value
 //  - time spent per game
 //  - score trend per game (last 12 plays)
@@ -24,15 +24,16 @@ import { GamesApi, type GameHistory } from '@/utils/gamesApi';
 import { friendlyError } from '@/utils/friendlyError';
 import { resetToLogin } from '@/utils/navigation';
 
+import { localeOf, translate as tr, type TKey, useT } from '@/i18n';
 type Metric = 'plays' | 'minutes' | 'coins';
 const BAR = '#4F8EF0';        // validated on the dark card: contrast >= 3:1
 const BAR_ON = '#A9C8FF';
 const GRID = 'rgba(255,255,255,0.10)';
 const AXIS = '#9AA6D6';
-const METRICS: { key: Metric; label: string; unit: string }[] = [
-  { key: 'plays', label: 'Plays', unit: 'plays' },
-  { key: 'minutes', label: 'Minutes', unit: 'min' },
-  { key: 'coins', label: 'Coins', unit: 'coins' },
+const METRICS: { key: Metric; label: TKey; unit: TKey }[] = [
+  { key: 'plays', label: 'hist.mPlays', unit: 'hist.uPlays' },
+  { key: 'minutes', label: 'hist.mMinutes', unit: 'hist.uMin' },
+  { key: 'coins', label: 'hist.mCoins', unit: 'hist.uCoins' },
 ];
 
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-IN');
@@ -45,9 +46,9 @@ const parseDay = (s: string) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-const dayShort = (s: string) => parseDay(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const dayLong = (s: string) => parseDay(s).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const dayShort = (s: string) => parseDay(s).toLocaleDateString(localeOf(), { day: 'numeric', month: 'short' });
+const dayLong = (s: string) => parseDay(s).toLocaleDateString(localeOf(), { weekday: 'long', day: 'numeric', month: 'short' });
+const when = (iso: string) => new Date(iso).toLocaleString(localeOf(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: { key: T; label: string }[]; onChange: (k: T) => void }) {
   return (
@@ -107,8 +108,9 @@ function ActivityChart({ data, metric, selected, onSelect }: { data: GameHistory
 
 /** Score trend for one game: last plays as a line with a soft fill and an end marker. */
 function Spark({ scores, id }: { scores: number[]; id: string }) {
+  const { t } = useT();
   const W = 120, H = 40, P = 5;
-  if (scores.length < 2) return <View style={{ width: W, height: H, justifyContent: 'center' }}><Text style={s.sparkEmpty}>{scores.length ? 'Play again to see a trend' : ''}</Text></View>;
+  if (scores.length < 2) return <View style={{ width: W, height: H, justifyContent: 'center' }}><Text style={s.sparkEmpty}>{scores.length ? t('hist.playAgainTrend') : ''}</Text></View>;
   const x = scaleLinear().domain([0, scores.length - 1]).range([P, W - P]);
   const y = scaleLinear().domain([0, Math.max(1, max(scores) || 0)]).range([H - P, P]);
   const l = line<number>().x((_, i) => x(i)).y((d) => y(d)).curve(curveMonotoneX)(scores) || '';
@@ -134,6 +136,7 @@ function GameDot({ slug, size = 30 }: { slug: string; size?: number }) {
 }
 
 export default function GameHistoryScreen() {
+  const { t: tx } = useT();
   const insets = useSafeAreaInsets();
   const [days, setDays] = useState<7 | 14 | 30>(14);
   const [metric, setMetric] = useState<Metric>('plays');
@@ -151,7 +154,7 @@ export default function GameHistoryScreen() {
       setSel(null);
     } catch (e: any) {
       if (e?.message === 'SESSION_EXPIRED') resetToLogin();
-      else setError(friendlyError(e, 'Could not load your history.'));
+      else setError(friendlyError(e, tr('hist.loadFail')));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -167,12 +170,12 @@ export default function GameHistoryScreen() {
   const clearHistory = () => {
     if (clearing) return;
     Alert.alert(
-      'Clear game history?',
-      'Your charts, totals and recent plays on this screen start again from zero. This cannot be undone.\n\nYour coins, wallet, best scores and stages are not changed.',
+      tr('hist.clearTitle'),
+      tr('hist.clearMsg'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: tr('common.cancel'), style: 'cancel' },
         {
-          text: 'Clear history',
+          text: tr('hist.clearBtn'),
           style: 'destructive',
           onPress: async () => {
             setClearing(true);
@@ -181,7 +184,7 @@ export default function GameHistoryScreen() {
               await load();
             } catch (e: any) {
               if (e?.message === 'SESSION_EXPIRED') resetToLogin();
-              else Alert.alert('Could not clear history', friendlyError(e, 'Please try again.'));
+              else Alert.alert(tr('hist.clearFail'), friendlyError(e, tr('common.tryAgain')));
             } finally {
               setClearing(false);
             }
@@ -201,9 +204,9 @@ export default function GameHistoryScreen() {
   return (
     <AppBackground>
       <ScreenHeader
-        title="My game history"
-        subtitle="Your plays, scores and coins"
-        right={<HeaderChip icon={<Feather name="trash-2" size={18} color="#fff" />} onPress={clearHistory} label="Clear my game history" />}
+        title={tx('hist.title')}
+        subtitle={tx('hist.sub')}
+        right={<HeaderChip icon={<Feather name="trash-2" size={18} color="#fff" />} onPress={clearHistory} label={tx('hist.clearMine')} />}
       />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 28 }}
@@ -218,36 +221,36 @@ export default function GameHistoryScreen() {
           <>
             {/* headline numbers */}
             <View style={s.tiles}>
-              <View style={s.tile}><Text style={s.tileValue}>{fmt(t.plays)}</Text><Text style={s.tileLabel}>Total plays</Text></View>
-              <View style={s.tile}><Text style={s.tileValue}>{dur(t.seconds)}</Text><Text style={s.tileLabel}>Time played</Text></View>
-              <View style={s.tile}><Text style={[s.tileValue, { color: '#FFD54A' }]}>{fmt(t.coins_earned)}</Text><Text style={s.tileLabel}>Coins earned</Text></View>
-              <View style={s.tile}><Text style={s.tileValue}>{t.streak_days} {t.streak_days === 1 ? 'day' : 'days'}</Text><Text style={s.tileLabel}>Play streak</Text></View>
+              <View style={s.tile}><Text style={s.tileValue}>{fmt(t.plays)}</Text><Text style={s.tileLabel}>{tx('hist.totalPlays')}</Text></View>
+              <View style={s.tile}><Text style={s.tileValue}>{dur(t.seconds)}</Text><Text style={s.tileLabel}>{tx('hist.timePlayed')}</Text></View>
+              <View style={s.tile}><Text style={[s.tileValue, { color: '#FFD54A' }]}>{fmt(t.coins_earned)}</Text><Text style={s.tileLabel}>{tx('hist.coinsEarned')}</Text></View>
+              <View style={s.tile}><Text style={s.tileValue}>{tx('hist.days', { n: t.streak_days })}</Text><Text style={s.tileLabel}>{tx('hist.playStreak')}</Text></View>
             </View>
             <Text style={s.foot}>
-              {t.goals_met} goals completed
-              {t.coins_converted > 0 ? ` · ₹${fmt(t.rupees_converted)} converted to your wallet` : ''}
-              {t.best_day ? ` · busiest day ${dayShort(t.best_day.date)} (${t.best_day.plays} plays)` : ''}
+              {tx('hist.goals', { n: t.goals_met })}
+              {t.coins_converted > 0 ? tx('hist.converted', { amount: fmt(t.rupees_converted) }) : ''}
+              {t.best_day ? tx('hist.busiest', { date: dayShort(t.best_day.date), n: t.best_day.plays }) : ''}
             </Text>
 
             {/* daily activity */}
             <View style={s.card}>
               <View style={s.cardHead}>
-                <Text style={s.cardTitle}>Daily activity</Text>
+                <Text style={s.cardTitle}>{tx('hist.daily')}</Text>
                 <Chips<7 | 14 | 30> value={days} onChange={setDays} options={[{ key: 7, label: '7d' }, { key: 14, label: '14d' }, { key: 30, label: '30d' }]} />
               </View>
-              <Chips<Metric> value={metric} onChange={(k) => setMetric(k)} options={METRICS.map((x) => ({ key: x.key, label: x.label }))} />
+              <Chips<Metric> value={metric} onChange={(k) => setMetric(k)} options={METRICS.map((x) => ({ key: x.key, label: tx(x.label) }))} />
               <Text style={s.readout}>
-                {picked ? `${dayLong(picked.date)}: ` : `Last ${data.days} days: `}
-                <Text style={s.readoutValue}>{fmt(picked ? picked[metric] : rangeTotal)} {m.unit}</Text>
+                {picked ? `${dayLong(picked.date)}: ` : tx('hist.lastDays', { n: data.days })}
+                <Text style={s.readoutValue}>{fmt(picked ? picked[metric] : rangeTotal)} {tx(m.unit)}</Text>
               </Text>
               <ActivityChart data={data.daily} metric={metric} selected={sel} onSelect={setSel} />
-              <Text style={s.hint}>{rangeTotal === 0 ? 'Nothing in this period yet. Play a game to start your chart.' : 'Tap a bar to see that day'}</Text>
+              <Text style={s.hint}>{rangeTotal === 0 ? tx('hist.empty') : tx('hist.tapBar')}</Text>
             </View>
 
             {/* time per game */}
             <View style={s.card}>
-              <Text style={s.cardTitle}>Time in each game</Text>
-              {played.length === 0 ? <Text style={s.empty}>You have not finished a game yet.</Text> : played.map((g) => (
+              <Text style={s.cardTitle}>{tx('hist.timeEach')}</Text>
+              {played.length === 0 ? <Text style={s.empty}>{tx('hist.noneFinished')}</Text> : played.map((g) => (
                 <View key={g.slug} style={s.gameRow}>
                   <GameDot slug={g.slug} />
                   <View style={{ flex: 1 }}>
@@ -263,16 +266,16 @@ export default function GameHistoryScreen() {
 
             {/* score trends */}
             <View style={s.card}>
-              <Text style={s.cardTitle}>Score trend</Text>
-              <Text style={s.cardSub}>Your last 12 plays in each game</Text>
-              {played.length === 0 ? <Text style={s.empty}>Scores appear here after your first game.</Text> : GAMES.filter((g) => played.some((p) => p.slug === g.slug)).map((meta, i, arr) => {
+              <Text style={s.cardTitle}>{tx('hist.trend')}</Text>
+              <Text style={s.cardSub}>{tx('hist.trendSub')}</Text>
+              {played.length === 0 ? <Text style={s.empty}>{tx('hist.scoresAfter')}</Text> : GAMES.filter((g) => played.some((p) => p.slug === g.slug)).map((meta, i, arr) => {
                 const g = played.find((p) => p.slug === meta.slug)!;
                 return (
                   <Pressable key={g.slug} onPress={() => router.push(`/games/${g.slug}` as any)} style={[s.trendRow, i < arr.length - 1 && s.divider]}>
                     <GameDot slug={g.slug} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.gameName} numberOfLines={1}>{g.name}</Text>
-                      <Text style={s.gameMeta}>Best {fmt(g.best_score)} · Last {fmt(g.last_score)} · Stage {g.stage}</Text>
+                      <Text style={s.gameMeta}>{tx('hist.bestLastStage', { best: fmt(g.best_score), last: fmt(g.last_score), stage: g.stage })}</Text>
                     </View>
                     <Spark scores={g.recent_scores} id={g.slug} />
                   </Pressable>
@@ -282,35 +285,35 @@ export default function GameHistoryScreen() {
 
             {/* recent plays */}
             <View style={s.card}>
-              <Text style={s.cardTitle}>Recent plays</Text>
-              {data.recent.length === 0 ? <Text style={s.empty}>No plays yet.</Text> : data.recent.map((p, i) => (
+              <Text style={s.cardTitle}>{tx('hist.recent')}</Text>
+              {data.recent.length === 0 ? <Text style={s.empty}>{tx('hist.noPlays')}</Text> : data.recent.map((p, i) => (
                 <View key={p.id} style={[s.playRow, i < data.recent.length - 1 && s.divider]}>
                   <GameDot slug={p.game} size={34} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={s.gameName} numberOfLines={1}>{p.game_name}</Text>
-                    <Text style={s.gameMeta} numberOfLines={1}>Stage {p.stage} · {dur(p.duration)} · {when(p.at)}</Text>
+                    <Text style={s.gameMeta} numberOfLines={1}>{tx('hist.stageMeta', { stage: p.stage, dur: dur(p.duration), when: when(p.at) })}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 3 }}>
                     <Text style={s.playScore}>{fmt(p.score)}</Text>
                     <View style={{ flexDirection: 'row', gap: 5 }}>
-                      {p.goal_met ? <View style={[s.tag, { backgroundColor: 'rgba(45,206,137,0.2)' }]}><Text style={[s.tagText, { color: '#7DFFB8' }]}>Goal</Text></View> : null}
-                      {p.coins > 0 ? <View style={[s.tag, { backgroundColor: 'rgba(255,213,74,0.18)' }]}><Text style={[s.tagText, { color: '#FFD54A' }]}>+{p.coins} coins</Text></View> : null}
+                      {p.goal_met ? <View style={[s.tag, { backgroundColor: 'rgba(45,206,137,0.2)' }]}><Text style={[s.tagText, { color: '#7DFFB8' }]}>{tx('hist.goal')}</Text></View> : null}
+                      {p.coins > 0 ? <View style={[s.tag, { backgroundColor: 'rgba(255,213,74,0.18)' }]}><Text style={[s.tagText, { color: '#FFD54A' }]}>{tx('hist.plusCoins', { n: p.coins })}</Text></View> : null}
                     </View>
                   </View>
                 </View>
               ))}
             </View>
-            <Pressable onPress={clearHistory} disabled={clearing} style={({ pressed }) => [s.clearBtn, pressed && { opacity: 0.75 }]} accessibilityLabel="Clear my game history">
+            <Pressable onPress={clearHistory} disabled={clearing} style={({ pressed }) => [s.clearBtn, pressed && { opacity: 0.75 }]} accessibilityLabel={tx('hist.clearMine')}>
               {clearing ? <ActivityIndicator color="#FFD0D8" /> : (
                 <>
                   <Feather name="trash-2" size={16} color="#FFD0D8" />
-                  <Text style={s.clearText}>Clear my game history</Text>
+                  <Text style={s.clearText}>{tx('hist.clearMine')}</Text>
                 </>
               )}
             </Pressable>
             <Text style={s.clearNote}>
-              {data.cleared_at ? `Showing plays since ${when(data.cleared_at)}. ` : ''}
-              Clearing resets this screen only. Coins, wallet, best scores and stages stay as they are.
+              {data.cleared_at ? tx('hist.since', { when: when(data.cleared_at) }) : ''}
+              {tx('hist.clearNote')}
             </Text>
           </>
         ) : null}

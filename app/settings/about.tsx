@@ -15,19 +15,21 @@ import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 import { Brand, Card } from '@/constants/brand';
 import { SUPPORT_EMAIL, WEBSITE_URL } from '@/constants/config';
 import { AppConfig, displayVersion, getAppConfig } from '@/utils/appConfig';
+import { type TKey, useT } from '@/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-const FEATURES: { icon: IconName; tint: string; title: string; text: string }[] = [
-  { icon: 'grid-outline', tint: Brand.indigo, title: 'Daily pick', text: 'Pick your lucky number every day.' },
-  { icon: 'game-controller-outline', tint: Brand.violet, title: 'Mini games', text: 'Play, beat your best and earn coins.' },
-  { icon: 'wallet-outline', tint: Brand.primary, title: 'UPI payouts', text: 'Winnings go straight to your UPI ID.' },
-  { icon: 'shield-checkmark-outline', tint: Brand.warning, title: 'Safe & fair', text: 'Fraud checks and one account per person.' },
+const FEATURES: { icon: IconName; tint: string; title: TKey; text: TKey }[] = [
+  { icon: 'grid-outline', tint: Brand.indigo, title: 'about.fDaily', text: 'about.fDailyText' },
+  { icon: 'game-controller-outline', tint: Brand.violet, title: 'about.fGames', text: 'about.fGamesText' },
+  { icon: 'wallet-outline', tint: Brand.primary, title: 'about.fUpi', text: 'about.fUpiText' },
+  { icon: 'shield-checkmark-outline', tint: Brand.warning, title: 'about.fFair', text: 'about.fFairText' },
 ];
 
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
   const [cfg, setCfg] = useState<AppConfig | null>(null);
+  const { t } = useT();
 
   useEffect(() => {
     getAppConfig(true).then(setCfg);
@@ -39,52 +41,53 @@ export default function AboutScreen() {
   return (
     <AppBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="About" subtitle="Roz Pick" />
+        <ScreenHeader title={t('about.title')} subtitle="Roz Pick" />
         <View style={styles.body}>
           {/* ─── HERO ─────────────────────────────────── */}
           <LinearGradient colors={['rgba(255,255,255,0.20)', 'rgba(255,255,255,0.06)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
             <AppLogo size={84} wordmark="below" />
-            <Text style={styles.tagline}>Watch, pick and win, every day.</Text>
+            <Text style={styles.tagline}>{t('about.tagline')}</Text>
+            <Text style={styles.subTagline}>{t('brand.tagline')}</Text>
             <View style={styles.chips}>
-              <Chip icon="pricetag-outline" text={`Version ${displayVersion(cfg)}`} />
-              <Chip icon="gift-outline" text="Free to play" />
-              <Chip icon="flag-outline" text="Made in India" />
+              <Chip icon="pricetag-outline" text={t('common.version', { v: displayVersion(cfg) })} />
+              <Chip icon="gift-outline" text={t('about.free')} />
+              <Chip icon="flag-outline" text={t('about.madeInIndia')} />
             </View>
           </LinearGradient>
 
           {/* ─── WHAT YOU CAN DO ──────────────────────── */}
           <View style={styles.card}>
-            <Text style={styles.kicker}>What you can do</Text>
+            <Text style={styles.kicker}>{t('about.whatYouCanDo')}</Text>
             <View style={styles.grid}>
               {FEATURES.map((f) => (
                 <View key={f.title} style={styles.tile}>
                   <View style={[styles.tileIcon, { backgroundColor: f.tint + '1F' }]}>
                     <Ionicons name={f.icon} size={20} color={f.tint} />
                   </View>
-                  <Text style={styles.tileTitle}>{f.title}</Text>
-                  <Text style={styles.tileText}>{f.text}</Text>
+                  <Text style={styles.tileTitle}>{t(f.title)}</Text>
+                  <Text style={styles.tileText}>{t(f.text)}</Text>
                 </View>
               ))}
             </View>
           </View>
 
           {/* ─── CONTACT ──────────────────────────────── */}
-          <SettingsSection title="Contact">
-            <SettingsRow icon="mail-outline" tone="primary" label="Support" value={support} hint={cfg?.support?.hours}
+          <SettingsSection title={t('about.contact')}>
+            <SettingsRow icon="mail-outline" tone="primary" label={t('about.support')} value={support} hint={cfg?.support?.hours}
               onPress={() => Linking.openURL(`mailto:${support}?subject=Roz%20Pick%20support`)} />
-            <SettingsRow icon="globe-outline" tone="success" label="Website" value={WEBSITE_URL.replace(/^https?:\/\//, '')}
+            <SettingsRow icon="globe-outline" tone="success" label={t('about.website')} value={WEBSITE_URL.replace(/^https?:\/\//, '')}
               onPress={() => Linking.openURL(WEBSITE_URL)} last />
           </SettingsSection>
 
           {/* ─── LEGAL ────────────────────────────────── */}
-          <SettingsSection title="Legal">
-            <SettingsRow icon="document-text-outline" tone="default" label="Terms & Conditions" onPress={() => router.push('/profile/terms')} />
-            <SettingsRow icon="shield-checkmark-outline" tone="primary" label="Privacy Policy" onPress={() => router.push('/profile/privacy-policy')} />
-            <SettingsRow icon="ribbon-outline" tone="info" label="How results work" onPress={() => router.push('/settings/fair-play' as Href)} />
-            <SettingsRow icon="trash-outline" tone="danger" label="Delete account (web)" hint="Steps, and what is deleted" onPress={() => openLegalWeb('delete-account')} last />
+          <SettingsSection title={t('about.legal')}>
+            <SettingsRow icon="document-text-outline" tone="default" label={t('settings.terms')} onPress={() => router.push('/profile/terms')} />
+            <SettingsRow icon="shield-checkmark-outline" tone="primary" label={t('settings.privacyPolicy')} onPress={() => router.push('/profile/privacy-policy')} />
+            <SettingsRow icon="ribbon-outline" tone="info" label={t('settings.howResults')} onPress={() => router.push('/settings/fair-play' as Href)} />
+            <SettingsRow icon="trash-outline" tone="danger" label={t('about.deleteWeb')} hint={t('about.deleteWebHint')} onPress={() => openLegalWeb('delete-account')} last />
           </SettingsSection>
 
-          <Text style={styles.footer}>© {year} Roz Pick · All rights reserved</Text>
+          <Text style={styles.footer}>{t('about.copyright', { year })}</Text>
         </View>
       </ScrollView>
     </AppBackground>
@@ -108,6 +111,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
   },
   tagline: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '700', marginTop: 12, textAlign: 'center' },
+  subTagline: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5, lineHeight: 18, marginTop: 6, textAlign: 'center', paddingHorizontal: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999,

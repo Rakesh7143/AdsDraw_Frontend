@@ -28,6 +28,7 @@ import ApiService from '@/utils/api';
 import { AppConfig, getAppConfig } from '@/utils/appConfig';
 import { resetToLogin } from '@/utils/navigation';
 
+import { translate as tr, type TKey, useT } from '@/i18n';
 const FALLBACK_MIN_WITHDRAWAL = 300; // only until the server's setting loads
 
 // ─── DESIGN TOKENS ─────────────────────────────────────────
@@ -64,7 +65,10 @@ type Stats = { total_wins: number; total_losses: number; win_rate: number; curre
 type Withdrawal = { id: number; amount: number; status: string; date: string; paid_at?: string | null; proof_url?: string | null };
 type Pick = { date: string; picked_number: number; winning_number: number | string; is_winner: boolean; prize_amount: number };
 
+const STATUS_KEY: Record<string, TKey> = { Pending: 'wallet.stPending', Approved: 'wallet.stApproved', Paid: 'wallet.stPaid', Rejected: 'wallet.stRejected' };
+
 export default function WalletScreen() {
+  const { t } = useT();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -109,7 +113,7 @@ export default function WalletScreen() {
         resetToLogin();
         return;
       }
-      Alert.alert('Couldn’t load wallet', 'Check your connection and pull down to try again.');
+      Alert.alert(tr('wallet.loadFail'), tr('wallet.loadFailMsg'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -139,38 +143,38 @@ export default function WalletScreen() {
   // ─── WITHDRAW ────────────────────────────────────────
   const handleWithdraw = () => {
     if (openPayout) {
-      Alert.alert('Withdrawal in progress', `Your ${inr(openPayout.amount)} withdrawal is still being processed. You can request another once it’s paid.`);
+      Alert.alert(tr('wallet.inProgress'), tr('wallet.inProgressMsg', { amount: inr(openPayout.amount) }));
       return;
     }
     if (!eligible) {
-      Alert.alert('Not yet', `You need ${inr(minW - balance)} more to reach the ${inr(minW, 0)} minimum.`);
+      Alert.alert(tr('wallet.notYet'), tr('wallet.needMore', { more: inr(minW - balance), min: inr(minW, 0) }));
       return;
     }
     if (!upi) {
-      Alert.alert('Add your UPI ID', 'We send withdrawals to your UPI ID. Add it in your profile first.', [
-        { text: 'Later', style: 'cancel' },
-        { text: 'Add UPI ID', onPress: () => router.push('/profile' as Href) },
+      Alert.alert(tr('profile.addUpi'), tr('wallet.addUpiMsg'), [
+        { text: tr('wallet.later'), style: 'cancel' },
+        { text: tr('profile.upiAdd'), onPress: () => router.push('/profile' as Href) },
       ]);
       return;
     }
-    Alert.alert('Confirm withdrawal', `Withdraw ${inr(balance)} to ${upi}?`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(tr('wallet.confirmTitle'), tr('wallet.confirmMsg', { amount: inr(balance), upi }), [
+      { text: tr('common.cancel'), style: 'cancel' },
       {
-        text: 'Withdraw',
+        text: tr('dash.withdraw'),
         onPress: async () => {
           setWithdrawing(true);
           try {
             const res = await ApiService.post('/api/withdrawal/', { amount: balance, payment_method: 'upi' });
             const data = await res.json();
             if (res.ok) {
-              Alert.alert('Request sent ✅', `${data.message || 'Withdrawal request submitted!'}\n\nWe’ll email you when it’s approved and paid.`);
+              Alert.alert(tr('wallet.sent'), `${data.message || tr('wallet.sentDefault')}\n\n${tr('wallet.sentEmail')}`);
               await fetchData();
             } else {
-              Alert.alert('Couldn’t withdraw', data.error || 'Please try again.');
+              Alert.alert(tr('wallet.failTitle'), data.error || tr('common.tryAgain'));
             }
           } catch (err: any) {
             if (err?.message === 'SESSION_EXPIRED') return resetToLogin();
-            Alert.alert('Network error', 'Check your connection and try again.');
+            Alert.alert(tr('common.networkError'), tr('wallet.checkConnection'));
           } finally {
             setWithdrawing(false);
           }
@@ -181,19 +185,19 @@ export default function WalletScreen() {
 
   const copyCode = async () => {
     await Clipboard.setStringAsync(referral.referral_code);
-    Alert.alert('Copied', `Code ${referral.referral_code} copied!`);
+    Alert.alert(tr('common.copied'), tr('wallet.codeCopied', { code: referral.referral_code }));
   };
   const bonus = Number(cfg?.rules?.referral?.signup_bonus ?? referral.earnings_per_referral) || 0;
-  const inviteText = `Join me on Roz Pick! Use my code ${referral.referral_code} and get a bonus ₹${bonus.toFixed(0)}. ${WEBSITE_URL}`;
+  const inviteText = `${t('wallet.inviteMsg', { code: referral.referral_code, bonus: bonus.toFixed(0) })} ${WEBSITE_URL}`;
 
   // ─── LOADING ─────────────────────────────────────────
   if (loading) {
     return (
       <AppBackground>
-        <ScreenHeader title="Wallet" subtitle="Your money & payouts" />
+        <ScreenHeader title={t('wallet.title')} subtitle={t('wallet.subtitle')} />
         <View style={styles.loadingBox}>
           <ActivityIndicator size="large" color="#FFFFFF" />
-          <Text style={styles.loadingText}>Loading your wallet…</Text>
+          <Text style={styles.loadingText}>{t('wallet.loading')}</Text>
         </View>
       </AppBackground>
     );
@@ -210,7 +214,7 @@ export default function WalletScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" colors={[T.green]} />}
       >
-        <ScreenHeader title="Wallet" subtitle="Your money & payouts" />
+        <ScreenHeader title={t('wallet.title')} subtitle={t('wallet.subtitle')} />
         <Animated.View style={[styles.body, { opacity: fade }]}>
 
           {/* ── BALANCE CARD ── */}
@@ -220,17 +224,17 @@ export default function WalletScreen() {
             <View style={styles.cardTop}>
               <View style={styles.brandRow}>
                 <View style={styles.chip}><MaterialCommunityIcons name="integrated-circuit-chip" size={20} color="#7A5A00" /></View>
-                <Text style={styles.cardBrand}>Roz Pick Wallet</Text>
+                <Text style={styles.cardBrand}>{t('wallet.cardBrand')}</Text>
               </View>
               <View style={[styles.statusPill, { backgroundColor: openPayout ? 'rgba(255,214,102,0.25)' : eligible ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)' }]}>
                 <Ionicons name={openPayout ? 'time' : eligible ? 'checkmark-circle' : 'lock-closed'} size={12} color="#FFFFFF" />
-                <Text style={styles.statusPillText}>{openPayout ? 'Payout in progress' : eligible ? 'Ready to withdraw' : `${inr(minW - balance, 0)} to go`}</Text>
+                <Text style={styles.statusPillText}>{openPayout ? t('wallet.payoutInProgress') : eligible ? t('wallet.ready') : t('wallet.toGo', { amount: inr(minW - balance, 0) })}</Text>
               </View>
             </View>
 
-            <Text style={styles.balanceLabel}>AVAILABLE BALANCE</Text>
+            <Text style={styles.balanceLabel}>{t('wallet.available')}</Text>
             <Text style={styles.balanceValue} numberOfLines={1} adjustsFontSizeToFit>{inr(shownBalance)}</Text>
-            {pending > 0 ? <Text style={styles.balanceSub}>+ {inr(pending)} on its way to your UPI</Text> : null}
+            {pending > 0 ? <Text style={styles.balanceSub}>{t('wallet.onItsWay', { amount: inr(pending) })}</Text> : null}
 
             {/* progress to minimum */}
             <View style={styles.cardProgress}>
@@ -242,32 +246,32 @@ export default function WalletScreen() {
 
             <View style={styles.cardBottom}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardSmallLabel}>PAID TO</Text>
-                <Text style={styles.cardUpi} numberOfLines={1}>{upi || 'No UPI ID yet'}</Text>
+                <Text style={styles.cardSmallLabel}>{t('wallet.paidTo')}</Text>
+                <Text style={styles.cardUpi} numberOfLines={1}>{upi || t('wallet.noUpi')}</Text>
               </View>
               <Pressable onPress={() => router.push('/profile' as Href)} style={({ pressed }) => [styles.upiBtn, pressed && { opacity: 0.8 }]}>
                 <Feather name={upi ? 'edit-2' : 'plus'} size={13} color="#FFFFFF" />
-                <Text style={styles.upiBtnText}>{upi ? 'Change' : 'Add UPI'}</Text>
+                <Text style={styles.upiBtnText}>{upi ? t('profile.change') : t('wallet.addUpi')}</Text>
               </Pressable>
             </View>
           </LinearGradient>
 
           {/* ── QUICK ACTIONS ── */}
           <View style={styles.actions}>
-            <Action icon="bank-transfer-out" label="Withdraw" colors={eligible && !openPayout ? ['#2DCE89', '#1A8F63'] : ['#ADB5BD', '#8898AA']} onPress={handleWithdraw} />
-            <Action icon="cash-check" label="Payouts" colors={['#5E72E4', '#825EE4']} onPress={() => router.push('/settings/payouts' as Href)} />
-            <Action icon="gamepad-variant" label="Earn coins" colors={['#FB6340', '#F5A524']} onPress={() => router.push('/games' as Href)} />
-            <Action icon="account-multiple-plus" label="Invite" colors={['#F5365C', '#F56036']} onPress={() => router.push('/referral' as Href)} />
+            <Action icon="bank-transfer-out" label={t('dash.withdraw')} colors={eligible && !openPayout ? ['#2DCE89', '#1A8F63'] : ['#ADB5BD', '#8898AA']} onPress={handleWithdraw} />
+            <Action icon="cash-check" label={t('wallet.payouts')} colors={['#5E72E4', '#825EE4']} onPress={() => router.push('/settings/payouts' as Href)} />
+            <Action icon="gamepad-variant" label={t('wallet.earnCoins')} colors={['#FB6340', '#F5A524']} onPress={() => router.push('/games' as Href)} />
+            <Action icon="account-multiple-plus" label={t('profile.invite')} colors={['#F5365C', '#F56036']} onPress={() => router.push('/referral' as Href)} />
           </View>
 
           {/* ── WITHDRAW / PAYOUT TRACKER ── */}
           {openPayout ? (
             <View style={styles.card}>
-              <CardTitle icon="progress-clock" color={T.gold} title="Payout tracker" right={<Text style={styles.cardRight}>#{openPayout.id}</Text>} />
+              <CardTitle icon="progress-clock" color={T.gold} title={t('wallet.tracker')} right={<Text style={styles.cardRight}>#{openPayout.id}</Text>} />
               <Text style={styles.trackerAmount}>{inr(openPayout.amount)}</Text>
-              <Text style={styles.muted}>Requested {openPayout.date} · to {upi || 'your UPI'}</Text>
+              <Text style={styles.muted}>{t('wallet.requestedTo', { date: openPayout.date, upi: upi || t('wallet.yourUpi') })}</Text>
               <View style={styles.steps}>
-                {['Requested', 'Approved', 'Paid'].map((step, i) => {
+                {[t('wallet.stRequested'), t('wallet.stApproved'), t('wallet.stPaid')].map((step, i) => {
                   const reached = i === 0 || (i === 1 && openPayout.status === 'Approved');
                   const current = (i === 1 && openPayout.status === 'Pending') || (i === 2 && openPayout.status === 'Approved');
                   return (
@@ -285,22 +289,22 @@ export default function WalletScreen() {
               </View>
               <View style={styles.infoNote}>
                 <Ionicons name="mail-outline" size={15} color={T.indigo} />
-                <Text style={styles.infoNoteText}>Paid within {cfg?.support?.payout_sla_hours ?? 24} hours. We’ll email you at each step.</Text>
+                <Text style={styles.infoNoteText}>{t('wallet.paidWithin', { hours: cfg?.support?.payout_sla_hours ?? 24 })}</Text>
               </View>
             </View>
           ) : (
             <View style={styles.card}>
-              <CardTitle icon="bank-transfer" color={T.green} title="Withdraw to UPI"
+              <CardTitle icon="bank-transfer" color={T.green} title={t('wallet.withdrawToUpi')}
                 right={<View style={[styles.badge, { backgroundColor: eligible ? 'rgba(45,206,137,0.14)' : 'rgba(245,165,36,0.14)' }]}>
-                  <Text style={[styles.badgeText, { color: eligible ? T.greenDark : '#B7791F' }]}>{eligible ? 'Eligible' : 'Keep going'}</Text>
+                  <Text style={[styles.badgeText, { color: eligible ? T.greenDark : '#B7791F' }]}>{eligible ? t('wallet.eligible') : t('wallet.keepGoing')}</Text>
                 </View>} />
               <View style={styles.withdrawRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.muted}>You can withdraw</Text>
+                  <Text style={styles.muted}>{t('wallet.youCan')}</Text>
                   <Text style={[styles.withdrawValue, { color: eligible ? T.greenDark : T.title }]}>{inr(eligible ? balance : 0)}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.muted}>Minimum</Text>
+                  <Text style={styles.muted}>{t('wallet.minimum')}</Text>
                   <Text style={styles.withdrawMin}>{inr(minW, 0)}</Text>
                 </View>
               </View>
@@ -308,14 +312,14 @@ export default function WalletScreen() {
                 <Animated.View style={[styles.fill, { width: progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
               </View>
               <Text style={styles.hint}>
-                {eligible ? '🎉 You’ve reached the minimum. Withdraw your full balance now.' : `Win draws, play games or invite friends to earn ${inr(minW - balance)} more.`}
+                {eligible ? t('wallet.reachedMin') : t('wallet.earnMore', { amount: inr(minW - balance) })}
               </Text>
               <Pressable onPress={handleWithdraw} disabled={withdrawing} style={({ pressed }) => [styles.bigBtn, pressed && { transform: [{ scale: 0.98 }] }]}>
                 <LinearGradient colors={eligible ? ['#2DCE89', '#1A8F63'] : ['#E9ECEF', '#DEE2E6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.bigBtnInner}>
                   {withdrawing ? <ActivityIndicator color="#FFFFFF" /> : (
                     <>
                       <MaterialCommunityIcons name={eligible ? 'bank-transfer-out' : 'lock-outline'} size={20} color={eligible ? '#FFFFFF' : T.muted} />
-                      <Text style={[styles.bigBtnText, !eligible && { color: T.muted }]}>{eligible ? `Withdraw ${inr(balance)}` : `Unlocks at ${inr(minW, 0)}`}</Text>
+                      <Text style={[styles.bigBtnText, !eligible && { color: T.muted }]}>{eligible ? t('wallet.withdrawAmount', { amount: inr(balance) }) : t('wallet.unlocksAt', { amount: inr(minW, 0) })}</Text>
                     </>
                   )}
                 </LinearGradient>
@@ -325,38 +329,38 @@ export default function WalletScreen() {
 
           {/* ── EARNINGS BREAKDOWN ── */}
           <View style={styles.card}>
-            <CardTitle icon="chart-donut" color={T.indigo} title="Your earnings" />
+            <CardTitle icon="chart-donut" color={T.indigo} title={t('wallet.yourEarnings')} />
             <View style={styles.earnTotals}>
-              <Metric label="Total earned" value={inr(wallet.total_earnings + wallet.referral_earnings, 0)} color={T.title} />
-              <Metric label="Withdrawn" value={inr(wallet.total_withdrawn, 0)} color={T.indigo} />
-              <Metric label="In wallet" value={inr(balance, 0)} color={T.greenDark} />
+              <Metric label={t('wallet.totalEarned')} value={inr(wallet.total_earnings + wallet.referral_earnings, 0)} color={T.title} />
+              <Metric label={t('wallet.withdrawn')} value={inr(wallet.total_withdrawn, 0)} color={T.indigo} />
+              <Metric label={t('wallet.inWallet')} value={inr(balance, 0)} color={T.greenDark} />
             </View>
             <View style={styles.splitBar}>
               <View style={{ flex: Math.max(prizeShare, 0.0001), backgroundColor: T.gold }} />
               <View style={{ flex: Math.max(1 - prizeShare, 0.0001), backgroundColor: T.purple }} />
             </View>
             <View style={styles.legend}>
-              <Legend color={T.gold} label="Prizes & games" value={inr(wallet.total_earnings, 0)} />
-              <Legend color={T.purple} label="Referrals" value={inr(wallet.referral_earnings, 0)} />
+              <Legend color={T.gold} label={t('wallet.prizesGames')} value={inr(wallet.total_earnings, 0)} />
+              <Legend color={T.purple} label={t('profile.referrals')} value={inr(wallet.referral_earnings, 0)} />
             </View>
           </View>
 
           {/* ── STATS ── */}
-          <Text style={styles.sectionTitle}>Your game stats</Text>
+          <Text style={styles.sectionTitle}>{t('wallet.gameStats')}</Text>
           <View style={styles.statsGrid}>
-            <Stat icon="trophy" color={T.gold} value={stats.total_wins} label="Wins" />
-            <Stat icon="target" color={T.indigo} value={stats.total_picks} label="Picks" />
-            <Stat icon="percent" color={T.green} value={`${stats.win_rate}%`} label="Win rate" />
-            <Stat icon="fire" color={T.orange} value={stats.current_streak} label="Streak" />
-            <Stat icon="star-four-points" color={T.purple} value={stats.best_streak} label="Best streak" />
-            <Stat icon="close-circle-outline" color={T.red} value={stats.total_losses} label="Losses" />
+            <Stat icon="trophy" color={T.gold} value={stats.total_wins} label={t('profile.wins')} />
+            <Stat icon="target" color={T.indigo} value={stats.total_picks} label={t('wallet.picks')} />
+            <Stat icon="percent" color={T.green} value={`${stats.win_rate}%`} label={t('wallet.winRate')} />
+            <Stat icon="fire" color={T.orange} value={stats.current_streak} label={t('dash.streak')} />
+            <Stat icon="star-four-points" color={T.purple} value={stats.best_streak} label={t('dash.bestStreak')} />
+            <Stat icon="close-circle-outline" color={T.red} value={stats.total_losses} label={t('wallet.losses')} />
           </View>
 
           {/* ── RECENT PICKS ── */}
           <View style={styles.card}>
-            <CardTitle icon="history" color={T.indigo} title="Recent picks" right={<Text style={styles.cardRight}>Last {Math.min(5, picks.length)}</Text>} />
+            <CardTitle icon="history" color={T.indigo} title={t('wallet.recentPicks')} right={<Text style={styles.cardRight}>{t('wallet.lastN', { n: Math.min(5, picks.length) })}</Text>} />
             {picks.length === 0 ? (
-              <Empty icon="dice-multiple-outline" title="No picks yet" text="Pick a lucky number today — your results show up here." />
+              <Empty icon="dice-multiple-outline" title={t('wallet.noPicks')} text={t('wallet.noPicksText')} />
             ) : (
               picks.slice(0, 5).map((p, i, arr) => (
                 <View key={`${p.date}-${p.picked_number}-${i}`} style={[styles.listRow, i < arr.length - 1 && styles.divider]}>
@@ -364,8 +368,8 @@ export default function WalletScreen() {
                     <Text style={styles.ballText}>{p.picked_number}</Text>
                   </LinearGradient>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle}>{p.is_winner ? 'You won! 🏆' : p.winning_number === 'N/A' ? 'Waiting for result' : 'Not this time'}</Text>
-                    <Text style={styles.muted}>{p.date} · lucky number {p.winning_number === 'N/A' ? '—' : `#${p.winning_number}`}</Text>
+                    <Text style={styles.rowTitle}>{p.is_winner ? t('wallet.youWon') : p.winning_number === 'N/A' ? t('wallet.waiting') : t('wallet.notThisTime')}</Text>
+                    <Text style={styles.muted}>{t('wallet.luckyNumber', { date: p.date, n: p.winning_number === 'N/A' ? '—' : `#${p.winning_number}` })}</Text>
                   </View>
                   <Text style={[styles.rowAmount, { color: p.is_winner ? T.greenDark : T.muted }]}>{p.is_winner ? `+${inr(p.prize_amount, 0)}` : '—'}</Text>
                 </View>
@@ -375,9 +379,9 @@ export default function WalletScreen() {
 
           {/* ── PAYOUT HISTORY ── */}
           <View style={styles.card}>
-            <CardTitle icon="bank-transfer-out" color={T.purple} title="Payout history" right={withdrawals.length ? <Text style={styles.cardRight}>{withdrawals.length} total</Text> : null} />
+            <CardTitle icon="bank-transfer-out" color={T.purple} title={t('wallet.history')} right={withdrawals.length ? <Text style={styles.cardRight}>{t('wallet.totalN', { n: withdrawals.length })}</Text> : null} />
             {withdrawals.length === 0 ? (
-              <Empty icon="bank-outline" title="No withdrawals yet" text={`Reach ${inr(minW, 0)} and withdraw straight to your UPI ID.`} />
+              <Empty icon="bank-outline" title={t('wallet.noWithdrawals')} text={t('wallet.noWithdrawalsText', { amount: inr(minW, 0) })} />
             ) : (
               <>
                 {payoutsShown.map((w, i) => {
@@ -390,17 +394,17 @@ export default function WalletScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.rowTitle}>{inr(w.amount)}</Text>
-                        <Text style={styles.muted}>{w.date}{w.proof_url ? ' · tap to see proof' : ''}</Text>
+                        <Text style={styles.muted}>{w.date}{w.proof_url ? t('wallet.tapProof') : ''}</Text>
                       </View>
                       <View style={[styles.badge, { backgroundColor: look.bg }]}>
-                        <Text style={[styles.badgeText, { color: look.fg }]}>{w.status}</Text>
+                        <Text style={[styles.badgeText, { color: look.fg }]}>{STATUS_KEY[w.status] ? t(STATUS_KEY[w.status]) : w.status}</Text>
                       </View>
                     </Pressable>
                   );
                 })}
                 {withdrawals.length > 4 ? (
                   <Pressable onPress={() => setShowAllPayouts((v) => !v)} style={styles.more}>
-                    <Text style={styles.moreText}>{showAllPayouts ? 'Show less' : `Show all ${withdrawals.length}`}</Text>
+                    <Text style={styles.moreText}>{showAllPayouts ? t('wallet.showLess') : t('wallet.showAll', { n: withdrawals.length })}</Text>
                     <Feather name={showAllPayouts ? 'chevron-up' : 'chevron-down'} size={15} color={T.indigo} />
                   </Pressable>
                 ) : null}
@@ -413,31 +417,31 @@ export default function WalletScreen() {
             <View style={[styles.circle, { width: 170, height: 170, right: -60, top: -70 }]} />
             <View style={styles.inviteTop}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.inviteKicker}>INVITE & EARN</Text>
-                <Text style={styles.inviteTitle}>Get {inr(bonus, 0)} for every friend</Text>
-                <Text style={styles.inviteSub}>{referral.referral_count} friend{referral.referral_count === 1 ? '' : 's'} joined · {inr(referral.referral_earnings, 0)} earned</Text>
+                <Text style={styles.inviteKicker}>{t('wallet.inviteKicker')}</Text>
+                <Text style={styles.inviteTitle}>{t('wallet.getPerFriend', { amount: inr(bonus, 0) })}</Text>
+                <Text style={styles.inviteSub}>{t('wallet.joinedEarned', { n: referral.referral_count, amount: inr(referral.referral_earnings, 0) })}</Text>
               </View>
               <View style={styles.giftBubble}><Text style={{ fontSize: 26 }}>🎁</Text></View>
             </View>
             <Pressable onPress={copyCode} style={({ pressed }) => [styles.codeBox, pressed && { opacity: 0.85 }]}>
               <View>
-                <Text style={styles.codeLabel}>YOUR CODE</Text>
+                <Text style={styles.codeLabel}>{t('profile.yourCode')}</Text>
                 <Text style={styles.code}>{referral.referral_code || '—'}</Text>
               </View>
               <View style={styles.copyChip}>
                 <Feather name="copy" size={14} color={T.indigo} />
-                <Text style={styles.copyText}>Copy</Text>
+                <Text style={styles.copyText}>{t('profile.copy')}</Text>
               </View>
             </Pressable>
             <View style={styles.shareRow}>
-              <Pressable onPress={() => Linking.openURL(`whatsapp://send?text=${encodeURIComponent(inviteText)}`).catch(() => Alert.alert('WhatsApp is not installed'))}
+              <Pressable onPress={() => Linking.openURL(`whatsapp://send?text=${encodeURIComponent(inviteText)}`).catch(() => Alert.alert(t('dash.noWhatsapp')))}
                 style={({ pressed }) => [styles.shareBtn, { backgroundColor: '#25D366' }, pressed && { opacity: 0.85 }]}>
                 <Ionicons name="logo-whatsapp" size={17} color="#FFFFFF" />
                 <Text style={styles.shareText}>WhatsApp</Text>
               </Pressable>
               <Pressable onPress={() => Share.share({ message: inviteText })} style={({ pressed }) => [styles.shareBtn, { backgroundColor: 'rgba(255,255,255,0.2)' }, pressed && { opacity: 0.85 }]}>
                 <Feather name="share-2" size={16} color="#FFFFFF" />
-                <Text style={styles.shareText}>More apps</Text>
+                <Text style={styles.shareText}>{t('wallet.moreApps')}</Text>
               </Pressable>
             </View>
           </LinearGradient>

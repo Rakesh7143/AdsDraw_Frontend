@@ -1,4 +1,5 @@
 import { Feather, Ionicons } from '@expo/vector-icons';
+import { useT } from '@/i18n';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,37 +34,38 @@ function Row({ icon, label, hint, color = Brand.text, onPress }: {
 export default function PhotoActionSheet({ visible, hasPhoto, onClose, onCamera, onLibrary, onRemove }: Props) {
   const insets = useSafeAreaInsets();
 
+  const { t } = useT();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
         <View style={styles.handle} />
-        <Text style={styles.title}>Profile photo</Text>
-        <Text style={styles.subtitle}>You can crop the photo before it is uploaded.</Text>
+        <Text style={styles.title}>{t('photo.title')}</Text>
+        <Text style={styles.subtitle}>{t('photo.subtitle')}</Text>
 
         <Row
           icon={<Ionicons name="camera-outline" size={22} color={Brand.primary} />}
-          label="Take a photo"
-          hint="Use your camera"
+          label={t('photo.take')}
+          hint={t('photo.takeHint')}
           onPress={onCamera}
         />
         <Row
           icon={<Ionicons name="images-outline" size={22} color={Brand.primary} />}
-          label="Choose from gallery"
-          hint="Pick and crop an existing photo"
+          label={t('photo.gallery')}
+          hint={t('photo.galleryHint')}
           onPress={onLibrary}
         />
         {hasPhoto && (
           <Row
             icon={<Feather name="trash-2" size={20} color={Brand.danger} />}
-            label="Remove photo"
+            label={t('photo.remove')}
             color={Brand.danger}
             onPress={onRemove}
           />
         )}
 
         <Pressable onPress={onClose} style={styles.cancel}>
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={styles.cancelText}>{t('common.cancel')}</Text>
         </Pressable>
       </View>
     </Modal>

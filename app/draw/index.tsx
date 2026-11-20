@@ -25,6 +25,7 @@ import { getAppConfig, pickCloseTime } from '@/utils/appConfig';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 import { friendlyError } from '@/utils/friendlyError';
 import { resetToLogin, goBack } from '@/utils/navigation';
+import { translate as tr, useT } from '@/i18n';
 const DAILY_AD_LIMIT = 2;
 const TOTAL_NUMBERS = 99;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -53,6 +54,7 @@ const T = {
 };
 
 export default function PickNumberScreen() {
+  const { t } = useT();
   const tf = useTimeFormat();
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -129,7 +131,7 @@ export default function PickNumberScreen() {
       setPickingClosed(data.picking_closed || false);
       setCanPick(data.can_pick && !data.picking_closed);
       if (data.picking_closed) {
-        Alert.alert('🎉 Winners Announced', 'Number selection is closed for today. Please wait until tomorrow.');
+        Alert.alert(tr('pick.closedTitle'), tr('pick.closedAlert'));
       }
     } catch (error: any) {
       if (error?.message === 'SESSION_EXPIRED') {
@@ -137,7 +139,7 @@ export default function PickNumberScreen() {
         return;
       }
       console.log('Fetch pick status error', error);
-      Alert.alert('Error', 'Failed to load pick data. Please try again.');
+      Alert.alert(tr('common.error'), tr('pick.loadFail'));
     } finally {
       setLoading(false);
     }
@@ -151,12 +153,12 @@ export default function PickNumberScreen() {
   const handleSelectNumber = (num: number) => {
     // Extra picks are for different numbers: the same number twice adds no chance of winning.
     if (submittedNumbers.includes(num)) {
-      Alert.alert('Already picked', `You already picked #${num} today. Choose a different number.`);
+      Alert.alert(tr('pick.already'), tr('pick.alreadyMsg', { n: num }));
       return;
     }
     if (picksUsed >= allowedPicks || !canPick) {
-      Alert.alert('Cannot select',
-        picksUsed >= allowedPicks ? 'You have used all your picks for today.' : 'Please watch 2 ads first.');
+      Alert.alert(tr('pick.cannotSelect'),
+        picksUsed >= allowedPicks ? tr('pick.usedAll') : tr('pick.watchFirst'));
       return;
     }
     setSelectedNumber(num);
@@ -164,7 +166,7 @@ export default function PickNumberScreen() {
 
   const handleRandomPick = () => {
     if (picksUsed >= allowedPicks || !canPick) {
-      Alert.alert('Cannot pick', 'Please watch ads first or you have used all your picks.');
+      Alert.alert(tr('pick.cannotPick'), tr('pick.cannotPickMsg'));
       return;
     }
     // only numbers not already picked today
@@ -181,18 +183,18 @@ export default function PickNumberScreen() {
     try {
       const response = await ApiService.post('/api/pick-number/', { picked_number: selectedNumber });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Submission failed');
+      if (!response.ok) throw new Error(result.error || tr('pick.submitFail'));
       setSubmittedNumbers(prev => [...prev, selectedNumber]);
       setPicksUsed(prev => prev + 1);
       setSelectedNumber(null);
       setSuccessBanner(true);
-      Alert.alert('Success', `Your lucky number #${selectedNumber} has been submitted!`);
+      Alert.alert(tr('pick.success'), tr('pick.submitted', { n: selectedNumber }));
     } catch (error: any) {
       if (error?.message === 'SESSION_EXPIRED') {
         resetToLogin();
         return;
       }
-      Alert.alert('Number not submitted', friendlyError(error, 'We couldn’t submit your number. Please try again.'));
+      Alert.alert(tr('pick.notSubmitted'), friendlyError(error, tr('pick.notSubmittedMsg')));
     } finally {
       setSubmitting(false);
     }
@@ -267,7 +269,7 @@ export default function PickNumberScreen() {
     return (
       <View style={[styles.container, styles.center]}>
         <ActivityIndicator size="large" color={T.green} />
-        <Text style={styles.loadingText}>Loading pick data...</Text>
+        <Text style={styles.loadingText}>{t('pick.loading')}</Text>
       </View>
     );
   }
@@ -289,9 +291,9 @@ export default function PickNumberScreen() {
             <Feather name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Select Your Lucky Number</Text>
+            <Text style={styles.headerTitle}>{t('pick.title')}</Text>
             <Text style={styles.headerSubtitle}>
-              Choose one number between 1 and 99 before today's draw closes.
+              {t('pick.subtitle')}
             </Text>
           </View>
         </View>
@@ -300,23 +302,23 @@ export default function PickNumberScreen() {
         <View style={styles.glassCard}>
           <View style={styles.countdownHeader}>
             <Feather name="clock" size={16} color={T.textSec} />
-            <Text style={styles.countdownLabel}>Selection closes in (IST)</Text>
+            <Text style={styles.countdownLabel}>{t('pick.closesIn')}</Text>
             <View style={{ marginLeft: 'auto' }}><TimeFormatToggle /></View>
           </View>
           <View style={styles.countdownRow}>
             <View style={styles.countCell}>
               <Text style={styles.countCellValue}>{String(closingTimer.hours).padStart(2, '0')}</Text>
-              <Text style={styles.countCellUnit}>HRS</Text>
+              <Text style={styles.countCellUnit}>{t('pick.hrs')}</Text>
             </View>
             <Text style={styles.countColon}>:</Text>
             <View style={styles.countCell}>
               <Text style={styles.countCellValue}>{String(closingTimer.minutes).padStart(2, '0')}</Text>
-              <Text style={styles.countCellUnit}>MIN</Text>
+              <Text style={styles.countCellUnit}>{t('pick.min')}</Text>
             </View>
             <Text style={styles.countColon}>:</Text>
             <View style={styles.countCell}>
               <Text style={styles.countCellValue}>{String(closingTimer.seconds).padStart(2, '0')}</Text>
-              <Text style={styles.countCellUnit}>SEC</Text>
+              <Text style={styles.countCellUnit}>{t('pick.sec')}</Text>
             </View>
           </View>
           <Text style={styles.nowClock}>Now {tf.clock(now, true)} IST</Text>
@@ -327,19 +329,19 @@ export default function PickNumberScreen() {
         <View style={styles.statusRow}>
           <StatusCard
             icon={<MaterialCommunityIcons name="play-circle-outline" size={20} color={T.green} />}
-            label="Ads Watched"
+            label={t('pick.adsWatched')}
             value={`${adsWatched}/${DAILY_AD_LIMIT}`}
             accent={T.green}
           />
           <StatusCard
             icon={<MaterialCommunityIcons name="trophy-outline" size={20} color={T.gold} />}
-            label="Previous Win"
-            value={previousWinning ? `#${previousWinning}` : 'N/A'}
+            label={t('pick.previousWin')}
+            value={previousWinning ? `#${previousWinning}` : t('pick.na')}
             accent={T.gold}
           />
           <StatusCard
             icon={<Ionicons name="pricetag-outline" size={20} color={picksUsed > 0 ? T.green : T.gold} />}
-            label="Picks Left"
+            label={t('pick.picksLeft')}
             value={`${allowedPicks - picksUsed}/${allowedPicks}`}
             accent={picksUsed >= allowedPicks ? T.green : T.gold}
           />
@@ -351,15 +353,14 @@ export default function PickNumberScreen() {
             <View style={styles.warningContent}>
               <Feather name="alert-triangle" size={20} color="#F59E0B" />
               <View style={{ flex: 1 }}>
-                <Text style={styles.warningTitle}>Watch Ads Required</Text>
+                <Text style={styles.warningTitle}>{t('pick.adsRequired')}</Text>
                 <Text style={styles.warningText}>
-                  You must watch {DAILY_AD_LIMIT} ads today before picking a number.
-                  You've watched {adsWatched}.
+                  {t('pick.adsRequiredMsg', { limit: DAILY_AD_LIMIT, done: adsWatched })}
                 </Text>
               </View>
             </View>
             <TouchableOpacity style={styles.watchAdsBtn} onPress={() => goBack('/dashboard')}>
-              <Text style={styles.watchAdsBtnText}>Watch Ads Now →</Text>
+              <Text style={styles.watchAdsBtnText}>{t('pick.watchNow')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -368,8 +369,8 @@ export default function PickNumberScreen() {
           <View style={[styles.glassCard, styles.closedCard]}>
             <View style={styles.closedContent}>
               <Ionicons name="time-outline" size={32} color={T.gold} />
-              <Text style={styles.closedTitle}>Selection Closed</Text>
-              <Text style={styles.closedText}>Number selection has closed for today. Winners will be announced soon.</Text>
+              <Text style={styles.closedTitle}>{t('pick.selectionClosed')}</Text>
+              <Text style={styles.closedText}>{t('pick.selectionClosedMsg')}</Text>
             </View>
           </View>
         )}
@@ -379,7 +380,7 @@ export default function PickNumberScreen() {
           <View style={styles.glassCard}>
             <View style={styles.gridHeader}>
               <MaterialCommunityIcons name="apps" size={18} color={T.textSec} />
-              <Text style={styles.gridTitle}>Select Your Number</Text>
+              <Text style={styles.gridTitle}>{t('pick.selectNumber')}</Text>
             </View>
             {renderGrid()}
           </View>
@@ -395,7 +396,7 @@ export default function PickNumberScreen() {
               activeOpacity={0.8}
             >
               <MaterialCommunityIcons name="dice-5" size={18} color={T.purple} />
-              <Text style={styles.randomBtnText}>Random</Text>
+              <Text style={styles.randomBtnText}>{t('pick.random')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[
@@ -410,7 +411,7 @@ export default function PickNumberScreen() {
               {submitting ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.submitBtnText}>Submit Number</Text>
+                <Text style={styles.submitBtnText}>{t('pick.submit')}</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -421,9 +422,9 @@ export default function PickNumberScreen() {
           <View style={[styles.glassCard, styles.successBanner]}>
             <Feather name="check-circle" size={24} color={T.green} style={{ marginRight: 12 }} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.successTitle}>Success!</Text>
+              <Text style={styles.successTitle}>{t('pick.successBig')}</Text>
               <Text style={styles.successText}>
-                Submitted: {submittedNumbers.map(n => `#${n}`).join(', ')}. Good luck!
+                {t('pick.submittedList', { list: submittedNumbers.map(n => `#${n}`).join(', ') })}
               </Text>
             </View>
           </View>
@@ -438,21 +439,21 @@ export default function PickNumberScreen() {
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Confirm Selection</Text>
+              <Text style={styles.modalTitle}>{t('pick.confirmTitle')}</Text>
               <Text style={styles.modalNumber}>{selectedNumber}</Text>
-              <Text style={styles.modalNote}>This cannot be changed after submission.</Text>
+              <Text style={styles.modalNote}>{t('pick.confirmNote')}</Text>
               <View style={styles.modalBtnRow}>
                 <TouchableOpacity
                   style={[styles.modalBtn, styles.cancelBtn]}
                   onPress={() => setConfirmModalVisible(false)}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                  <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.modalBtn, styles.confirmBtn]}
                   onPress={handleSubmit}
                 >
-                  <Text style={styles.confirmBtnText}>Confirm</Text>
+                  <Text style={styles.confirmBtnText}>{t('pick.confirm')}</Text>
                 </TouchableOpacity>
               </View>
             </View>

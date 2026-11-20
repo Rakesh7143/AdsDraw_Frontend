@@ -21,6 +21,7 @@ import AppBackground from '@/components/ui/AppBackground';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 import { resetToLogin, goBack } from '@/utils/navigation';
 
+import { localeOf, translate as tr, useT } from '@/i18n';
 // ─── DESIGN TOKENS ─────────────────────────────────────────
 const T = {
   bg: "#172B4D",
@@ -43,6 +44,7 @@ const T = {
 };
 
 export default function WinnersScreen() {
+  const { t, lang } = useT();
   // ─── STATE (exactly as original) ────────────────────────
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -102,7 +104,7 @@ export default function WinnersScreen() {
       if (json.success) {
         setData(json);
       } else {
-        Alert.alert('Error', 'Failed to load winners');
+        Alert.alert(tr('common.error'), tr('win.loadFail'));
       }
     } catch (err: any) {
       if (err?.message === 'SESSION_EXPIRED') {
@@ -110,7 +112,7 @@ export default function WinnersScreen() {
         return;
       }
       console.error(err);
-      Alert.alert('Error', 'Network error');
+      Alert.alert(tr('common.error'), tr('common.networkError'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -133,7 +135,7 @@ export default function WinnersScreen() {
     setDate(newDate);
   };
 
-  const displayDate = date.toLocaleDateString('en-IN', {
+  const displayDate = date.toLocaleDateString(localeOf(lang), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -145,7 +147,7 @@ export default function WinnersScreen() {
     return (
       <View style={[styles.centered, { backgroundColor: T.bg }]}>
         <ActivityIndicator size="large" color={T.green} />
-        <Text style={styles.loadingText}>Loading winners...</Text>
+        <Text style={styles.loadingText}>{t('win.loading')}</Text>
       </View>
     );
   }
@@ -166,9 +168,9 @@ export default function WinnersScreen() {
             <Feather name="arrow-left" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTextWrap}>
-            <Text style={styles.headerTitle}>Daily Winners</Text>
+            <Text style={styles.headerTitle}>{t('win.title')}</Text>
             <Text style={styles.headerSub}>
-              Discover who won each day's draw
+              {t('win.subtitle')}
             </Text>
           </View>
         </View>
@@ -202,7 +204,7 @@ export default function WinnersScreen() {
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 0.5, y: 1 }}
               >
-                <Text style={styles.heroLabel}>Winning Number</Text>
+                <Text style={styles.heroLabel}>{t('win.winningNumber')}</Text>
                 <Animated.Text
                   style={[styles.heroNumber, { transform: [{ scale: numberScale }] }]}
                 >
@@ -214,13 +216,13 @@ export default function WinnersScreen() {
                     <Text style={styles.prizeValue}>
                       ₹{Number(data.prize_pool || 0).toFixed(2)}
                     </Text>
-                    <Text style={styles.prizeLabel}>Prize Pool</Text>
+                    <Text style={styles.prizeLabel}>{t('win.prizePool')}</Text>
                   </View>
                   <View style={styles.prizeDivider} />
                   <View style={styles.prizeItem}>
                     <Feather name="users" size={18} color={T.green} />
                     <Text style={styles.prizeValue}>{data.totals?.real_winners ?? 0}</Text>
-                    <Text style={styles.prizeLabel}>Real winners</Text>
+                    <Text style={styles.prizeLabel}>{t('win.realWinners')}</Text>
                   </View>
                   <View style={styles.prizeDivider} />
                   <View style={styles.prizeItem}>
@@ -228,22 +230,22 @@ export default function WinnersScreen() {
                     <Text style={styles.prizeValue}>
                       ₹{Number(data.totals?.paid_to_players || 0).toFixed(2)}
                     </Text>
-                    <Text style={styles.prizeLabel}>Paid to players</Text>
+                    <Text style={styles.prizeLabel}>{t('win.paid')}</Text>
                   </View>
                 </View>
               </LinearGradient>
             </View>
 
             {/* Winners List */}
-            <Text style={styles.sectionTitle}>Winners</Text>
+            <Text style={styles.sectionTitle}>{t('tabs.winners')}</Text>
             {!data.totals?.real_winners ? (
               <View style={styles.noWinnerCard}>
                 <View style={styles.noWinnerIcon}>
                   <MaterialCommunityIcons name="account-search-outline" size={28} color="#5E72E4" />
                 </View>
-                <Text style={styles.noWinnerTitle}>No winners this time</Text>
+                <Text style={styles.noWinnerTitle}>{t('win.noneTitle')}</Text>
                 <Text style={styles.noWinnerText}>
-                  Nobody picked #{data.winning_number}, so no prize was won on this day. Pick tomorrow before the draw closes — your number could be next!
+                  {t('win.noneText', { n: data.winning_number })}
                 </Text>
               </View>
             ) : null}
@@ -309,7 +311,7 @@ export default function WinnersScreen() {
                     styles.statusText,
                     { color: generated ? T.textSec : winner.is_you ? T.purple : T.green },
                   ]}>
-                    {generated ? 'Dummy' : winner.is_you ? 'You' : 'Real player'}
+                    {generated ? 'Dummy' : winner.is_you ? t('win.you') : t('win.realPlayer')}
                   </Text>
                 </View>
               </Animated.View>
@@ -322,9 +324,9 @@ export default function WinnersScreen() {
             <View style={styles.emptyIconWrap}>
               <MaterialCommunityIcons name="trophy-outline" size={48} color={T.textMuted} />
             </View>
-            <Text style={styles.emptyTitle}>No Winners Announced</Text>
+            <Text style={styles.emptyTitle}>{t('win.notAnnounced')}</Text>
             <Text style={styles.emptySubtitle}>
-              Results for this date haven't been declared yet. Check back after the draw.
+              {t('win.notAnnouncedText')}
             </Text>
           </View>
         )}

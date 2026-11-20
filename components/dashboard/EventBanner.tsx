@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { translate as tr, useT } from '@/i18n';
 export type DashEvent = {
   id: number | string;
   title: string;
@@ -53,11 +54,11 @@ function useCountdown(startIso: string, endIso: string) {
     const t = setInterval(() => setNow(Date.now()), left < 3600_000 ? 1000 : 30_000);
     return () => clearInterval(t);
   }, [left < 3600_000]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (now >= end) return { label: 'Ended', urgent: false, upcoming: false };
+  if (now >= end) return { label: tr('event.ended'), urgent: false, upcoming: false };
   const s = Math.max(0, Math.floor(left / 1000));
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const txt = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${String(sec).padStart(2, '0')}s`;
-  return { label: now < start ? `Starts in ${txt}` : `Ends in ${txt}`, urgent: now >= start && s < 3 * 3600, upcoming: now < start };
+  return { label: now < start ? tr('event.startsIn', { time: txt }) : tr('event.endsIn', { time: txt }), urgent: now >= start && s < 3 * 3600, upcoming: now < start };
 }
 
 function useLoop(duration: number, delay = 0, easing = Easing.inOut(Easing.sin)) {
@@ -217,6 +218,7 @@ function LiveDot({ color }: { color: string }) {
 
 // ── one banner ─────────────────────────────────────────────
 export function EventBanner({ event, onPress, width: fixedWidth }: { event: DashEvent; onPress?: (e: DashEvent) => void; width?: number }) {
+  const { t } = useT();
   const theme = EVENT_THEMES[event.theme || ''] || EVENT_THEMES.aurora;
   const [w, setW] = useState(fixedWidth || 0);
   const cd = useCountdown(event.start_at, event.end_at);
@@ -255,13 +257,13 @@ export function EventBanner({ event, onPress, width: fixedWidth }: { event: Dash
           <View style={{ flex: 1, paddingRight: 8 }}>
             <View style={[s.pill, cd.urgent && { backgroundColor: 'rgba(245,54,92,0.9)' }]}>
               {cd.upcoming ? <Feather name="clock" size={10} color="#FFFFFF" /> : <LiveDot color={cd.urgent ? '#FFFFFF' : '#2DCE89'} />}
-              <Text style={s.pillText}>{cd.upcoming ? 'COMING SOON' : 'LIVE EVENT'} · {cd.label}</Text>
+              <Text style={s.pillText}>{cd.upcoming ? t('event.comingSoon') : t('event.live')} · {cd.label}</Text>
             </View>
             <Text style={s.title} numberOfLines={2}>{event.title || 'Event title'}</Text>
             {event.subtitle ? <Text style={s.subtitle} numberOfLines={2}>{event.subtitle}</Text> : null}
             {event.cta_target ? (
               <View style={s.cta}>
-                <Text style={[s.ctaText, { color: theme.colors[1] }]} numberOfLines={1}>{event.cta_label || 'Open'}</Text>
+                <Text style={[s.ctaText, { color: theme.colors[1] }]} numberOfLines={1}>{event.cta_label || t('event.open')}</Text>
                 <View style={[s.ctaArrow, { backgroundColor: theme.colors[1] }]}><Feather name="arrow-right" size={12} color="#FFFFFF" /></View>
               </View>
             ) : null}

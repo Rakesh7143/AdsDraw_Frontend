@@ -29,6 +29,7 @@ import { updateProfileDetails } from '@/utils/profilePhoto';
 import { friendlyError } from '@/utils/friendlyError';
 import { resetToLogin, goBack } from '@/utils/navigation';
 
+import { translate as tr, useT } from '@/i18n';
 type Form = { first_name: string; last_name: string; username: string; phone_number: string };
 type Errors = Partial<Record<keyof Form, string>>;
 
@@ -53,6 +54,7 @@ function validate(f: Form, initial: Form): Errors {
 }
 
 export default function EditProfileScreen() {
+    const { t: tx } = useT();
     const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -82,7 +84,7 @@ export default function EditProfileScreen() {
                 setInitial(f);
             } catch (e: any) {
                 if (e?.message === 'SESSION_EXPIRED') return resetToLogin();
-                Alert.alert('Error', 'Could not load your profile.');
+                Alert.alert(tr('common.error'), tr('edit.loadFail'));
                 goBack('/profile');
             } finally {
                 setLoading(false);
@@ -111,7 +113,7 @@ export default function EditProfileScreen() {
                 phone_number: form.phone_number.trim(),
             });
             applyUser(updated);
-            Alert.alert('Profile updated', 'Your details have been saved.', [{ text: 'OK', onPress: () => goBack('/profile') }]);
+            Alert.alert(tr('edit.updated'), tr('edit.saved'), [{ text: tr('common.ok'), onPress: () => goBack('/profile') }]);
         } catch (e: any) {
             if (e?.message === 'SESSION_EXPIRED') return resetToLogin();
             const fe: Errors = {};
@@ -119,7 +121,7 @@ export default function EditProfileScreen() {
                 (fe as any)[k] = Array.isArray(msgs) ? msgs[0] : String(msgs);
             });
             setErrors(fe);
-            if (!Object.keys(fe).length) Alert.alert('Not saved', friendlyError(e, 'Please try again.'));
+            if (!Object.keys(fe).length) Alert.alert(tr('edit.notSaved'), friendlyError(e, tr('common.tryAgain')));
         } finally {
             setSaving(false);
         }
@@ -134,7 +136,7 @@ export default function EditProfileScreen() {
                     <Pressable onPress={() => goBack('/profile')} style={styles.iconBtn}>
                         <Feather name="arrow-left" size={20} color={Brand.text} />
                     </Pressable>
-                    <Text style={styles.topTitle}>Edit profile</Text>
+                    <Text style={styles.topTitle}>{tx('profile.editProfile')}</Text>
                     <View style={{ width: 42 }} />
                 </View>
 
@@ -157,18 +159,18 @@ export default function EditProfileScreen() {
                                 </LinearGradient>
                             </Pressable>
                             <Pressable onPress={photo.openSheet} hitSlop={8}>
-                                <Text style={styles.changePhoto}>{user?.profile_pic ? 'Change photo' : 'Add a photo'}</Text>
+                                <Text style={styles.changePhoto}>{user?.profile_pic ? tx('edit.changePhoto') : tx('edit.addPhoto')}</Text>
                             </Pressable>
-                            <Text style={styles.photoHint}>Square crop · JPG, PNG or WEBP · max 5MB</Text>
+                            <Text style={styles.photoHint}>{tx('edit.photoHint')}</Text>
                         </View>
 
                         {/* DETAILS */}
                         <GlassCard style={{ gap: 4 }}>
-                            <Text style={styles.cardTitle}>Personal details</Text>
+                            <Text style={styles.cardTitle}>{tx('profile.personal')}</Text>
                             <View style={styles.row2}>
                                 <Field
                                     style={{ flex: 1 }}
-                                    label="First name"
+                                    label={tx('edit.firstName')}
                                     icon="person-outline"
                                     value={form.first_name}
                                     onChangeText={set('first_name')}
@@ -178,7 +180,7 @@ export default function EditProfileScreen() {
                                 />
                                 <Field
                                     style={{ flex: 1 }}
-                                    label="Last name"
+                                    label={tx('edit.lastName')}
                                     value={form.last_name}
                                     onChangeText={set('last_name')}
                                     error={errors.last_name}
@@ -187,7 +189,7 @@ export default function EditProfileScreen() {
                                 />
                             </View>
                             <Field
-                                label="Username"
+                                label={tx('profile.username')}
                                 icon="at-outline"
                                 value={form.username}
                                 onChangeText={set('username')}
@@ -197,7 +199,7 @@ export default function EditProfileScreen() {
                                 maxLength={30}
                             />
                             <Field
-                                label="Mobile number"
+                                label={tx('edit.mobile')}
                                 icon="call-outline"
                                 value={form.phone_number}
                                 onChangeText={(t) => set('phone_number')(t.replace(/[^\d+]/g, ''))}
@@ -209,11 +211,11 @@ export default function EditProfileScreen() {
                         </GlassCard>
 
                         <GlassCard style={{ marginTop: 14 }}>
-                            <Text style={styles.cardTitle}>Account</Text>
-                            <Field label="Email" icon="mail-outline" value={user?.email || ''} editable={false} locked />
+                            <Text style={styles.cardTitle}>{tx('edit.account')}</Text>
+                            <Field label={tx('profile.email')} icon="mail-outline" value={user?.email || ''} editable={false} locked />
                             <View style={styles.note}>
                                 <Ionicons name="information-circle-outline" size={16} color={Card.muted} />
-                                <Text style={styles.noteText}>Your email is verified and can’t be changed here.</Text>
+                                <Text style={styles.noteText}>{tx('edit.emailLocked')}</Text>
                             </View>
                         </GlassCard>
                     </ScrollView>
@@ -222,7 +224,7 @@ export default function EditProfileScreen() {
                 {!loading && (
                     <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 14 }]}>
                         <GradientButton
-                            title={dirty ? 'Save changes' : 'No changes'}
+                            title={dirty ? tx('edit.saveChanges') : tx('edit.noChanges')}
                             icon={<Feather name="check" size={18} color={Brand.onPrimary} />}
                             onPress={handleSave}
                             loading={saving}

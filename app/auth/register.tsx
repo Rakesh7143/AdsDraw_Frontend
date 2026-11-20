@@ -25,6 +25,7 @@ import { BASE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
 import LegalConsent from '@/components/legal/LegalConsent';
 import AppLogo from '@/components/ui/AppLogo';
+import { translate as tr, useT } from '@/i18n';
 import PasswordField, { passwordRules } from '@/components/ui/PasswordField';
 import { Brand } from '@/constants/brand';
 import { goBack } from '@/utils/navigation';
@@ -57,6 +58,7 @@ const Theme = {
 
 
 export default function RegisterScreen() {
+  const { t } = useT();
   // Form state
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -102,7 +104,7 @@ export default function RegisterScreen() {
     if (result.success) {
       router.replace(result.isAdmin ? "/admin" : "/dashboard");
     } else {
-      setGeneralError(result.error || "Google sign-in failed.");
+      setGeneralError(result.error || tr('auth.googleFail'));
     }
     setLoading(false);
   };
@@ -113,17 +115,17 @@ export default function RegisterScreen() {
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail.endsWith("@gmail.com")) {
-      setFieldErrors({ email: "Please enter a valid @gmail.com email address." });
+      setFieldErrors({ email: tr('auth.gmailOnly') });
       return;
     }
 
     const failedRule = passwordRules(password).find((r) => !r.ok);
     if (failedRule) {
-      setFieldErrors({ password: `Password: ${failedRule.label.toLowerCase()}.` });
+      setFieldErrors({ password: tr('auth.pwRule', { rule: failedRule.label }) });
       return;
     }
     if (password !== passwordConfirm) {
-      setFieldErrors({ passwordConfirm: "Passwords do not match." });
+      setFieldErrors({ passwordConfirm: tr('auth.pwMismatch') });
       return;
     }
 
@@ -173,7 +175,7 @@ export default function RegisterScreen() {
       const data = await response.json();
 
       if (response.ok) {
-        Alert.alert("Success", "OTP sent to your email.");
+        Alert.alert(tr('auth.success'), tr('auth.otpSent'));
         setStep(2);
       } else {
         if (data.errors) {
@@ -184,7 +186,7 @@ export default function RegisterScreen() {
           }
           setFieldErrors(errors);
         } else {
-          setGeneralError(data.error || data.message || "Registration failed.");
+          setGeneralError(data.error || data.message || tr('auth.regFail'));
         }
       }
     } catch (error) {
@@ -197,7 +199,7 @@ export default function RegisterScreen() {
   // Step 2: Verify OTP
   const handleVerifyOtp = async () => {
     if (!otp.trim()) {
-      Alert.alert("Error", "Please enter the OTP");
+      Alert.alert(tr('common.error'), tr('auth.enterOtp'));
       return;
     }
     setLoading(true);
@@ -223,7 +225,7 @@ export default function RegisterScreen() {
         );
         router.replace("/dashboard");
       } else {
-        setGeneralError(data.error || data.message || "OTP verification failed.");
+        setGeneralError(data.error || data.message || tr('auth.otpFail'));
       }
     } catch (error) {
       setGeneralError("Network error. Please try again.");
@@ -269,18 +271,18 @@ export default function RegisterScreen() {
         {/* Header */}
         <View style={styles.headerSection}>
           <AppLogo size={84} wordmark="below" />
-          <Text style={styles.tagline}>Pick. Predict. Win.</Text>
+          <Text style={styles.tagline}>{t('brand.tagline')}</Text>
         </View>
 
         {/* Glass Card */}
         <View style={styles.card}>
           <Text style={styles.title}>
-            {step === 1 ? "Create Account" : "Verify OTP"}
+            {step === 1 ? t('auth.createAccount') : t('auth.verifyOtp')}
           </Text>
           <Text style={styles.subtitle}>
             {step === 1
-              ? "Create your free account and start winning today."
-              : `Enter the 6‑digit code sent to ${email}`}
+              ? t('auth.createSub')
+              : t('auth.otpSentTo', { email })}
           </Text>
 
           {/* General Error */}
@@ -296,12 +298,12 @@ export default function RegisterScreen() {
             <>
               <View style={styles.row}>
                 <View style={styles.fieldContainer}>
-                  <Text style={styles.label}>First Name</Text>
+                  <Text style={styles.label}>{t('auth.firstName')}</Text>
                   <View style={styles.inputWrapper}>
                     <Feather name="user" size={18} color={Theme.textMuted} style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
-                      placeholder="First name"
+                      placeholder={t('auth.firstNamePh')}
                       placeholderTextColor={Theme.textMuted}
                       value={firstName}
                       onChangeText={setFirstName}
@@ -311,12 +313,12 @@ export default function RegisterScreen() {
                   {fieldErrors.firstName && <Text style={styles.fieldError}>{fieldErrors.firstName}</Text>}
                 </View>
                 <View style={styles.fieldContainer}>
-                  <Text style={styles.label}>Last Name</Text>
+                  <Text style={styles.label}>{t('auth.lastName')}</Text>
                   <View style={styles.inputWrapper}>
                     <Feather name="user" size={18} color={Theme.textMuted} style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
-                      placeholder="Last name"
+                      placeholder={t('auth.lastNamePh')}
                       placeholderTextColor={Theme.textMuted}
                       value={lastName}
                       onChangeText={setLastName}
@@ -328,12 +330,12 @@ export default function RegisterScreen() {
               </View>
 
               <View style={styles.fieldContainer}>
-                <Text style={styles.label}>Username *</Text>
+                <Text style={styles.label}>{t('auth.username')}</Text>
                 <View style={styles.inputWrapper}>
                   <Feather name="at-sign" size={18} color={Theme.textMuted} style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
-                    placeholder="Choose a username"
+                    placeholder={t('auth.usernamePh')}
                     placeholderTextColor={Theme.textMuted}
                     value={username}
                     onChangeText={setUsername}
@@ -344,7 +346,7 @@ export default function RegisterScreen() {
               </View>
 
               <View style={styles.fieldContainer}>
-                <Text style={styles.label}>Email *</Text>
+                <Text style={styles.label}>{t('auth.emailReq')}</Text>
                 <View style={styles.inputWrapper}>
                   <Feather name="mail" size={18} color={Theme.textMuted} style={styles.inputIcon} />
                   <TextInput
@@ -361,7 +363,7 @@ export default function RegisterScreen() {
               </View>
 
               <View style={styles.fieldContainer}>
-                <Text style={styles.label}>Phone Number</Text>
+                <Text style={styles.label}>{t('auth.phone')}</Text>
                 <View style={styles.inputWrapper}>
                   <Feather name="phone" size={18} color={Theme.textMuted} style={styles.inputIcon} />
                   <TextInput
@@ -377,12 +379,12 @@ export default function RegisterScreen() {
               </View>
 
               <View style={styles.fieldContainer}>
-                <Text style={styles.label}>Referral Code</Text>
+                <Text style={styles.label}>{t('auth.referral')}</Text>
                 <View style={styles.inputWrapper}>
                   <Feather name="gift" size={18} color={Theme.textMuted} style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
-                    placeholder="Enter referral code (optional)"
+                    placeholder={t('auth.referralPh')}
                     placeholderTextColor={Theme.textMuted}
                     value={referralCode}
                     onChangeText={setReferralCode}
@@ -393,9 +395,9 @@ export default function RegisterScreen() {
               </View>
 
               <PasswordField
-                label="Password *"
+                label={t('auth.passwordReq')}
                 mode="create"
-                placeholder="Create a password"
+                placeholder={t('auth.createPw')}
                 value={password}
                 onChangeText={setPassword}
                 compareTo={passwordConfirm || undefined}
@@ -404,9 +406,9 @@ export default function RegisterScreen() {
                 autoComplete="password-new"
               />
               <PasswordField
-                label="Confirm Password *"
+                label={t('auth.confirmPw')}
                 mode="confirm"
-                placeholder="Re-enter password"
+                placeholder={t('auth.reenterPw')}
                 value={passwordConfirm}
                 onChangeText={setPasswordConfirm}
                 compareTo={password}
@@ -430,7 +432,7 @@ export default function RegisterScreen() {
                   {loading ? (
                     <ActivityIndicator color={Theme.bgPrimary} />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Send OTP</Text>
+                    <Text style={styles.primaryBtnText}>{t('auth.sendOtp')}</Text>
                   )}
                 </LinearGradient>
               </TouchableOpacity>
@@ -449,9 +451,9 @@ export default function RegisterScreen() {
                 style={styles.googleBtn}
               >
                 <MaterialCommunityIcons name="google" size={20} color={Theme.textPrimary} />
-                <Text style={styles.googleBtnText}>Continue with Google</Text>
+                <Text style={styles.googleBtnText}>{t('auth.google')}</Text>
               </TouchableOpacity>
-              <LegalConsent action="signing up or continuing with Google" />
+              <LegalConsent />
             </>
           )}
 
@@ -496,22 +498,22 @@ export default function RegisterScreen() {
                   {loading ? (
                     <ActivityIndicator color={Theme.bgPrimary} />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Verify & Create Account</Text>
+                    <Text style={styles.primaryBtnText}>{t('auth.verifyCreate')}</Text>
                   )}
                 </LinearGradient>
               </TouchableOpacity>
 
               <TouchableOpacity onPress={() => setStep(1)} style={styles.backButton}>
                 <Feather name="arrow-left" size={16} color={Theme.textSecondary} />
-                <Text style={styles.backText}>Back to edit details</Text>
+                <Text style={styles.backText}>{t('auth.backEdit')}</Text>
               </TouchableOpacity>
             </>
           )}
 
           <TouchableOpacity onPress={() => goBack('/auth/login')} style={styles.footer}>
             <Text style={styles.footerText}>
-              Already have an account?{" "}
-              <Text style={styles.linkText}>Login here</Text>
+              {t('auth.haveAccount')}{" "}
+              <Text style={styles.linkText}>{t('auth.loginHere')}</Text>
             </Text>
           </TouchableOpacity>
         </View>

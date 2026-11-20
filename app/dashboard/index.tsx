@@ -61,6 +61,7 @@ import { resetToLogin } from '@/utils/navigation';
 import { shareLocationIfAllowed } from '@/utils/location';
 import TokenStorage from '@/utils/token';
 
+import { translate as tr, useT } from '@/i18n';
 // dev only — switch to your real unit before production (use __DEV__ check)
 const adUnitId = __DEV__ ? TestIds.REWARDED : ADMOB_REWARDED_ID;
 
@@ -87,6 +88,7 @@ const T = {
 };
 
 export default function DashboardScreen() {
+  const { t } = useT();
     const insets = useSafeAreaInsets();
     // ─── ADMOB REWARDED AD ─────────────────────────────────────────────────────
     const rewardedAdRef = useRef<RewardedAd | null>(null);
@@ -318,7 +320,7 @@ export default function DashboardScreen() {
                 return;
             }
             console.log("Fetch error", error);
-            Alert.alert("Error", "Failed to load dashboard data. Please try again.");
+            Alert.alert(tr('common.error'), tr('dash.loadFail'));
         } finally {
             setDashboardLoading(false);
         }
@@ -398,7 +400,7 @@ export default function DashboardScreen() {
                 resetToLogin();
                 return;
             }
-            if (!token) { Alert.alert("Error", "Authentication token not found. Please login again."); return; }
+            if (!token) { Alert.alert(tr('common.error'), tr('dash.authMissing')); return; }
             // The server may wait for Google's own confirmation that the ad was watched
             // (AdMob server-side verification). That usually arrives within seconds: retry quietly.
             const post = (retry: boolean) => fetch(`${BASE_URL}/api/ads/record-watch/`, {
@@ -415,8 +417,8 @@ export default function DashboardScreen() {
             }
             if (response.status === 202 && result.pending_verification) {
                 Alert.alert(
-                    "Almost there",
-                    "Google is still confirming your ad. It will be counted automatically in a minute — pull down to refresh."
+                    tr('dash.almost'),
+                    tr('dash.almostMsg')
                 );
                 return;
             }
@@ -428,15 +430,15 @@ export default function DashboardScreen() {
                 setExtraReady(result.extra_ready_picks || 0);
                 setExtraAdsToNext(result.extra_ads_to_next || 0);
                 setStreak(result.streak_days);
-                Alert.alert("Success! 🎉", `${result.message}\n\nAds watched: ${result.ads_watched_today}/${dailyLimit}\nStreak: ${result.streak_days} days`, [
-                    { text: "Pick Number", onPress: () => router.push("/draw") },
-                    { text: "OK" }
+                Alert.alert(tr('dash.success'), `${result.message}\n\n${tr('dash.adCounted', { done: result.ads_watched_today, limit: dailyLimit, streak: result.streak_days })}`, [
+                    { text: tr('dash.pickNumber'), onPress: () => router.push("/draw") },
+                    { text: tr('common.ok') }
                 ]);
             } else {
-                Alert.alert("Couldn’t record your ad", friendlyError(result, "We couldn’t record this ad. Please try again."));
+                Alert.alert(tr('dash.adFailTitle'), friendlyError(result, tr('dash.adFailMsg')));
             }
         } catch (error: any) {
-            Alert.alert("Couldn’t record your ad", friendlyError(error, "We couldn’t record this ad. Please try again."));
+            Alert.alert(tr('dash.adFailTitle'), friendlyError(error, tr('dash.adFailMsg')));
         }
     }, [dailyLimit]);
 
@@ -575,13 +577,13 @@ export default function DashboardScreen() {
             }
         } catch (error) {
             console.log("Ad limit check error", error);
-            Alert.alert("Error", "Failed to check ad limit. Please try again.");
+            Alert.alert(tr('common.error'), tr('dash.adLimitFail'));
         } finally {
             setCheckingAdLimit(false);
         }
     }, [adReady, loadRewardedAd]);
 
-    // "Watch ads" tab on any page navigates here with ?watch=<timestamp>
+    // t('tabs.watchAds') tab on any page navigates here with ?watch=<timestamp>
     const { watch } = useLocalSearchParams<{ watch?: string }>();
     const handledWatch = useRef<string | undefined>(undefined);
     useEffect(() => {
@@ -597,7 +599,7 @@ export default function DashboardScreen() {
             <AppBackground variant="hero">
                 <View style={[s.flex1, s.center]}>
                     <AppLogo size={96} pulse wordmark="below" />
-                    <Text style={[s.loadingLabel, { marginTop: 28 }]}>Loading your dashboard…</Text>
+                    <Text style={[s.loadingLabel, { marginTop: 28 }]}>{t('dash.loading')}</Text>
                 </View>
             </AppBackground>
         );
@@ -631,7 +633,7 @@ export default function DashboardScreen() {
                     <View style={s.headerRight}>
                         {isAdmin ? <View style={{ marginRight: 8 }}><AdminConsoleChip /></View> : null}
                         <NotificationBell color={T.textSec} style={[s.headerIconBtn, { marginRight: 8 }]} />
-                        <TouchableOpacity style={s.headerIconBtn} onPress={() => router.push("/settings" as Href)} accessibilityLabel="Settings">
+                        <TouchableOpacity style={s.headerIconBtn} onPress={() => router.push("/settings" as Href)} accessibilityLabel={t('profile.settings')}>
                             <Feather name="settings" size={19} color={T.textSec} />
                         </TouchableOpacity>
                     </View>
@@ -692,7 +694,7 @@ export default function DashboardScreen() {
                         <Widget size="medium" fill="emerald" style={{ marginBottom: WIDGET_GAP + 6 }}>
                             <WidgetHeader
                                 icon={<Feather name="clock" size={13} color="rgba(255,255,255,0.92)" />}
-                                label="Selection closes in"
+                                label={t('dash.closesIn')}
                                 color="rgba(255,255,255,0.92)"
                                 right={<TimeFormatToggle tone="dark" />}
                             />
@@ -702,8 +704,8 @@ export default function DashboardScreen() {
                                         {String(closingTimer.hours).padStart(2, "0")}:{String(closingTimer.minutes).padStart(2, "0")}
                                         <Text style={s.timerSec}>:{String(closingTimer.seconds).padStart(2, "0")}</Text>
                                     </Text>
-                                    <Text style={s.timerHint}>Now {tf.clock(now, true)} IST</Text>
-                                    <Text style={s.timerHint}>Picking {tf.hour(0)} – {tf.clock(closeAt.hhmm)}</Text>
+                                    <Text style={s.timerHint}>{t('dash.nowIst', { time: tf.clock(now, true) })}</Text>
+                                    <Text style={s.timerHint}>{t('dash.pickingWindow', { from: tf.hour(0), to: tf.clock(closeAt.hhmm) })}</Text>
                                 </View>
                                 <ProgressRing
                                     progress={windowProgress}
@@ -713,7 +715,7 @@ export default function DashboardScreen() {
                                     track="rgba(255,255,255,0.22)"
                                 >
                                     <Text style={s.ringPct}>{Math.round(windowProgress * 100)}%</Text>
-                                    <Text style={s.ringSub}>day</Text>
+                                    <Text style={s.ringSub}>{t('dash.day')}</Text>
                                 </ProgressRing>
                             </View>
                         </Widget>
@@ -721,21 +723,21 @@ export default function DashboardScreen() {
                         {/* Streak + Prize pool — small widgets */}
                         <WidgetRow>
                             <Widget fill="sunset">
-                                <WidgetHeader icon={<Ionicons name="flame" size={13} color="#fff" />} label="Streak" color="rgba(255,255,255,0.92)" />
+                                <WidgetHeader icon={<Ionicons name="flame" size={13} color="#fff" />} label={t('dash.streak')} color="rgba(255,255,255,0.92)" />
                                 <View style={s.smallBody}>
                                     <View>
                                         <WidgetValue size={40}>{streak}</WidgetValue>
-                                        <WidgetCaption color="rgba(255,255,255,0.85)">days in a row</WidgetCaption>
+                                        <WidgetCaption color="rgba(255,255,255,0.85)">{t('dash.daysInRow')}</WidgetCaption>
                                     </View>
                                     <ProgressRing progress={streak / 14} size={46} stroke={6} colors={["#FFFFFF", "#FFE2C2"]} track="rgba(255,255,255,0.25)" />
                                 </View>
                                 <WidgetCaption color="rgba(255,255,255,0.8)">{Math.max(0, 14 - streak)}d to bonus pick 🎁</WidgetCaption>
                             </Widget>
                             <Widget fill="gold">
-                                <WidgetHeader icon={<MaterialCommunityIcons name="trophy" size={13} color="#3B2600" />} label="Prize pool" color="#3B2600" />
+                                <WidgetHeader icon={<MaterialCommunityIcons name="trophy" size={13} color="#3B2600" />} label={t('dash.prizePool')} color="#3B2600" />
                                 <View style={{ flex: 1, justifyContent: "flex-end" }}>
                                     <WidgetValue size={30} color="#2A1B00">₹{Number(prizePool || 0).toLocaleString("en-IN")}</WidgetValue>
-                                    <WidgetCaption color="rgba(42,27,0,0.75)">Result at {tf.clock(resultTime)}</WidgetCaption>
+                                    <WidgetCaption color="rgba(42,27,0,0.75)">{t('dash.resultAt', { time: tf.clock(resultTime) })}</WidgetCaption>
                                 </View>
                             </Widget>
                         </WidgetRow>
@@ -759,9 +761,9 @@ export default function DashboardScreen() {
                                     </View>
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.ctaTitle}>
-                                            {loadingAd ? "Loading ad…" : checkingAdLimit ? "Checking…" : "Select number"}
+                                            {loadingAd ? t('dash.loadingAd') : checkingAdLimit ? t('dash.checking') : t('dash.selectNumber')}
                                         </Text>
-                                        <Text style={s.ctaSub}>Watch {adsWatchedToday}/{dailyLimit} ads · pick your lucky number</Text>
+                                        <Text style={s.ctaSub}>{t('dash.ctaSub', { done: adsWatchedToday, limit: dailyLimit })}</Text>
                                     </View>
                                     {checkingAdLimit ? (
                                         <ActivityIndicator color="#FFFFFF" />
@@ -774,18 +776,18 @@ export default function DashboardScreen() {
 
                         {/* Your pick + Last result — glass widgets */}
                         <WidgetRow>
-                            <Widget onPress={() => router.push("/draw")} accessibilityLabel="Your pick">
-                                <WidgetHeader icon={<MaterialCommunityIcons name="target" size={13} color={T.green} />} label="Your pick" color={T.green} />
+                            <Widget onPress={() => router.push("/draw")} accessibilityLabel={t('dash.yourPick')}>
+                                <WidgetHeader icon={<MaterialCommunityIcons name="target" size={13} color={T.green} />} label={t('dash.yourPick')} color={T.green} />
                                 <View style={{ flex: 1, justifyContent: "flex-end" }}>
                                     <WidgetValue size={42}>{todayPick ? `#${todayPick}` : "—"}</WidgetValue>
-                                    <WidgetCaption>{todayPick ? "Locked in ✓" : "Tap to pick 1–99"}</WidgetCaption>
+                                    <WidgetCaption>{todayPick ? t('dash.lockedIn') : t('dash.tapToPick')}</WidgetCaption>
                                 </View>
                             </Widget>
                             <Widget>
-                                <WidgetHeader icon={<Feather name="award" size={13} color="#F5A524" />} label="Last result" color="#F5A524" />
+                                <WidgetHeader icon={<Feather name="award" size={13} color="#F5A524" />} label={t('dash.lastResult')} color="#F5A524" />
                                 <View style={{ flex: 1, justifyContent: "flex-end" }}>
                                     <WidgetValue size={42}>{previousWinning ? `#${previousWinning}` : "—"}</WidgetValue>
-                                    <WidgetCaption>Today’s number at {tf.clock(resultTime)}</WidgetCaption>
+                                    <WidgetCaption>{t('dash.todayNumberAt', { time: tf.clock(resultTime) })}</WidgetCaption>
                                 </View>
                             </Widget>
                         </WidgetRow>
@@ -798,13 +800,13 @@ export default function DashboardScreen() {
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.bannerTitle}>
                                             {extraReady > 0
-                                                ? `${extraReady} extra pick${extraReady === 1 ? "" : "s"} ready to use!`
-                                                : `${extraPicksRemaining} extra pick${extraPicksRemaining === 1 ? "" : "s"} to unlock`}
+                                                ? (extraReady === 1 ? t('dash.extraReady1') : t('dash.extraReadyN', { n: extraReady }))
+                                                : (extraPicksRemaining === 1 ? t('dash.extraLocked1') : t('dash.extraLockedN', { n: extraPicksRemaining }))}
                                         </Text>
                                         <Text style={s.bannerSub}>
                                             {extraAdsToNext > 0
-                                                ? `Watch ${extraAdsToNext} more ad${extraAdsToNext === 1 ? "" : "s"} to unlock the next one · ${extraAdsWatched}/${extraAdsRequired}`
-                                                : "Tap to pick your numbers"}
+                                                ? t('dash.watchMore', { n: extraAdsToNext, done: extraAdsWatched, total: extraAdsRequired })
+                                                : t('dash.tapPickNumbers')}
                                         </Text>
                                     </View>
                                     <Feather name="chevron-right" size={20} color="#fff" />
@@ -814,7 +816,7 @@ export default function DashboardScreen() {
 
                         {/* Home-screen style app icons */}
                         {/* mini games entry */}
-                        <Pressable onPress={() => router.push("/games" as Href)} accessibilityLabel="Play games and earn coins"
+                        <Pressable onPress={() => router.push("/games" as Href)} accessibilityLabel={t('dash.playGames')}
                             style={({ pressed }) => [{ marginBottom: 18, borderRadius: 20, overflow: "hidden" }, pressed && { opacity: 0.9 }]}>
                             <LinearGradient colors={["#7C3AED", "#F47A1C"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                                 style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
@@ -822,44 +824,44 @@ export default function DashboardScreen() {
                                     <MaterialCommunityIcons name="gamepad-variant" size={30} color="#fff" />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={{ color: "#fff", fontSize: 17, fontWeight: "900" }}>Play games, earn coins</Text>
-                                    <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 12.5, marginTop: 2 }}>7 games · 1000 coins = ₹10 in your wallet</Text>
+                                    <Text style={{ color: "#fff", fontSize: 17, fontWeight: "900" }}>{t('dash.playGames')}</Text>
+                                    <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 12.5, marginTop: 2 }}>{t('dash.gamesSub')}</Text>
                                 </View>
                                 <Feather name="chevron-right" size={22} color="#fff" />
                             </LinearGradient>
                         </Pressable>
 
-                        <SectionLabel title="Quick actions" />
+                        <SectionLabel title={t('dash.quickActions')} />
                         <View style={s.iconGrid}>
-                            <AppIconTile fill="gold" label="Watch ads" onPress={checkAdLimit}
+                            <AppIconTile fill="gold" label={t('tabs.watchAds')} onPress={checkAdLimit}
                                 badge={dailyLimit - adsWatchedToday > 0 ? String(dailyLimit - adsWatchedToday) : undefined}
                                 icon={<MaterialCommunityIcons name="play" size={30} color="#fff" />} />
-                            <AppIconTile fill="emerald" label="Pick" onPress={() => router.push("/draw")}
+                            <AppIconTile fill="emerald" label={t('tabs.pick')} onPress={() => router.push("/draw")}
                                 icon={<MaterialCommunityIcons name="target" size={28} color="#fff" />} />
-                            <AppIconTile fill="ocean" label="Wallet" onPress={() => router.push("/wallet")}
+                            <AppIconTile fill="ocean" label={t('profile.wallet')} onPress={() => router.push("/wallet")}
                                 icon={<MaterialCommunityIcons name="wallet" size={26} color="#fff" />} />
-                            <AppIconTile fill="violet" label="Withdraw" onPress={() => router.push("/wallet")}
+                            <AppIconTile fill="violet" label={t('dash.withdraw')} onPress={() => router.push("/wallet")}
                                 icon={<MaterialCommunityIcons name="bank-transfer-out" size={28} color="#fff" />} />
-                            <AppIconTile fill="rose" label="Refer" onPress={() => router.push("/referral")}
+                            <AppIconTile fill="rose" label={t('dash.refer')} onPress={() => router.push("/referral")}
                                 icon={<Ionicons name="people" size={26} color="#fff" />} />
-                            <AppIconTile fill="sunset" label="Spin" onPress={() => setSpinModalVisible(true)}
+                            <AppIconTile fill="sunset" label={t('dash.spin')} onPress={() => setSpinModalVisible(true)}
                                 icon={<MaterialCommunityIcons name="ferris-wheel" size={28} color="#fff" />} />
-                            <AppIconTile fill="gold" label="Winners" onPress={() => router.push("/winners")}
+                            <AppIconTile fill="gold" label={t('tabs.winners')} onPress={() => router.push("/winners")}
                                 icon={<MaterialCommunityIcons name="trophy" size={26} color="#fff" />} />
-                            <AppIconTile fill="night" label="Support"
+                            <AppIconTile fill="night" label={t('about.support')}
                                 onPress={() => { setSupportEmail(userEmail || ""); setSupportMessage(""); setSupportModalVisible(true); }}
                                 icon={<Feather name="headphones" size={24} color={T.green} />} />
                         </View>
 
                         {/* Wallet — medium widget */}
-                        <Widget size="medium" fill="ocean" style={{ marginBottom: WIDGET_GAP }} onPress={() => router.push("/wallet")} accessibilityLabel="Wallet">
-                            <WidgetHeader icon={<MaterialCommunityIcons name="wallet" size={13} color="#fff" />} label="Wallet" color="rgba(255,255,255,0.92)" />
+                        <Widget size="medium" fill="ocean" style={{ marginBottom: WIDGET_GAP }} onPress={() => router.push("/wallet")} accessibilityLabel={t('profile.wallet')}>
+                            <WidgetHeader icon={<MaterialCommunityIcons name="wallet" size={13} color="#fff" />} label={t('profile.wallet')} color="rgba(255,255,255,0.92)" />
                             <View style={s.timerRow}>
                                 <View style={{ flex: 1 }}>
                                     <WidgetValue size={36}>₹{walletBalance.toFixed(2)}</WidgetValue>
-                                    <WidgetCaption color="rgba(255,255,255,0.85)">Total earned ₹{totalEarnings.toLocaleString("en-IN")}</WidgetCaption>
+                                    <WidgetCaption color="rgba(255,255,255,0.85)">{t('dash.totalEarned', { amount: totalEarnings.toLocaleString("en-IN") })}</WidgetCaption>
                                     <View style={s.whitePill}>
-                                        <Text style={s.whitePillText}>Withdraw</Text>
+                                        <Text style={s.whitePillText}>{t('dash.withdraw')}</Text>
                                         <Feather name="arrow-up-right" size={14} color="#1E6BF0" />
                                     </View>
                                 </View>
@@ -871,7 +873,7 @@ export default function DashboardScreen() {
                         </Widget>
 
                         {/* Recent winners — list widget */}
-                        <SectionLabel title="Recent winners" action="See all" onAction={() => router.push("/winners")} />
+                        <SectionLabel title={t('dash.recentWinners')} action={t('dash.seeAll')} onAction={() => router.push("/winners")} />
                         <Widget size="medium" style={{ minHeight: 0, marginBottom: WIDGET_GAP }}>
                             {showLeaderboard ? (
                                 recentWinners.length > 0 ? (
@@ -881,25 +883,25 @@ export default function DashboardScreen() {
                                 ) : (
                                     <View style={s.emptyState}>
                                         <MaterialCommunityIcons name="trophy-outline" size={32} color="#CAD1D7" />
-                                        <Text style={s.emptyStateText}>No winners yet today</Text>
+                                        <Text style={s.emptyStateText}>{t('dash.noWinnersToday')}</Text>
                                     </View>
                                 )
                             ) : (
                                 <View style={s.emptyState}>
                                     <Feather name="clock" size={32} color="#CAD1D7" />
-                                    <Text style={s.emptyStateText}>Winners announced after {tf.clock(resultTime)} IST</Text>
+                                    <Text style={s.emptyStateText}>{t('dash.winnersAfter', { time: tf.clock(resultTime) })}</Text>
                                 </View>
                             )}
                         </Widget>
 
                         {/* Referral — medium widget */}
-                        <SectionLabel title="Invite friends" action="Details" onAction={() => router.push("/referral")} />
+                        <SectionLabel title={t('dash.inviteFriends')} action={t('common.details')} onAction={() => router.push("/referral")} />
                         <Widget size="medium" fill="rose" style={{ marginBottom: WIDGET_GAP }}>
-                            <WidgetHeader icon={<Ionicons name="gift" size={13} color="#fff" />} label="Your referral code" color="rgba(255,255,255,0.92)" />
+                            <WidgetHeader icon={<Ionicons name="gift" size={13} color="#fff" />} label={t('dash.yourRefCode')} color="rgba(255,255,255,0.92)" />
                             <Text style={s.refCodeBig}>{refCode || "—"}</Text>
                             <View style={s.refStatsInline}>
-                                <Text style={s.refStatInline}><Text style={s.refStatNum}>{refCount ?? 0}</Text> friends</Text>
-                                <Text style={s.refStatInline}><Text style={s.refStatNum}>₹{refEarnings.toFixed(0)}</Text> earned</Text>
+                                <Text style={s.refStatInline}><Text style={s.refStatNum}>{refCount ?? 0}</Text> {t('dash.friendsWord')}</Text>
+                                <Text style={s.refStatInline}><Text style={s.refStatNum}>₹{refEarnings.toFixed(0)}</Text> {t('dash.earnedWord')}</Text>
                             </View>
                             <View style={s.inlineRow}>
                                 <Pressable
@@ -907,17 +909,17 @@ export default function DashboardScreen() {
                                     onPress={async () => {
                                         if (!refCode) return;
                                         await Clipboard.setStringAsync(refCode);
-                                        Alert.alert("Copied!", `Code ${refCode} copied to clipboard.`);
+                                        Alert.alert(t('common.copied'), t('dash.codeCopied', { code: refCode }));
                                     }}
                                 >
                                     <Feather name="copy" size={15} color="#fff" />
-                                    <Text style={s.glassBtnText}>Copy</Text>
+                                    <Text style={s.glassBtnText}>{t('profile.copy')}</Text>
                                 </Pressable>
                                 <Pressable
                                     style={[s.glassBtn, { backgroundColor: "#25D366" }]}
                                     onPress={() => {
                                         const message = `Join me on Roz Pick! Use code: ${refCode} to get bonus ₹10!\n\n${WEBSITE_URL}`;
-                                        Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert("WhatsApp", "WhatsApp is not installed"));
+                                        Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`).catch(() => Alert.alert("WhatsApp", t('dash.noWhatsapp')));
                                     }}
                                 >
                                     <MaterialCommunityIcons name="whatsapp" size={16} color="#fff" />
@@ -927,14 +929,14 @@ export default function DashboardScreen() {
                         </Widget>
 
                         {/* Stats — medium widget */}
-                        <SectionLabel title="Your stats" />
+                        <SectionLabel title={t('dash.yourStats')} />
                         <Widget size="medium" style={{ minHeight: 0 }}>
                             <View style={s.statCols}>
-                                <StatCol value={totalPlays} label="Plays" icon={<MaterialCommunityIcons name="target" size={16} color={T.green} />} />
+                                <StatCol value={totalPlays} label={t('dash.plays')} icon={<MaterialCommunityIcons name="target" size={16} color={T.green} />} />
                                 <View style={s.statDivider} />
-                                <StatCol value={totalWins} label="Wins" icon={<MaterialCommunityIcons name="trophy" size={16} color={T.gold} />} />
+                                <StatCol value={totalWins} label={t('profile.wins')} icon={<MaterialCommunityIcons name="trophy" size={16} color={T.gold} />} />
                                 <View style={s.statDivider} />
-                                <StatCol value={longestStreak} label="Best streak" icon={<Ionicons name="flame" size={16} color="#FF9F43" />} />
+                                <StatCol value={longestStreak} label={t('dash.bestStreak')} icon={<Ionicons name="flame" size={16} color="#FF9F43" />} />
                             </View>
                         </Widget>
                     </View>
@@ -948,17 +950,17 @@ export default function DashboardScreen() {
                         >
                             <View style={s.premiumLeft}>
                                 <View style={s.premiumBadge}>
-                                    <Text style={s.premiumBadgeText}>👑 PREMIUM</Text>
+                                    <Text style={s.premiumBadgeText}>{t('dash.premium')}</Text>
                                 </View>
-                                <Text style={s.premiumTitle}>Unlock Full Experience</Text>
-                                <Text style={s.premiumSub}>5 ads/day • ₹99 min withdrawal</Text>
+                                <Text style={s.premiumTitle}>{t('dash.unlock')}</Text>
+                                <Text style={s.premiumSub}>{t('dash.premiumSub')}</Text>
                             </View>
                             <TouchableOpacity
                                 style={s.premiumBtn}
                                 onPress={() => setComingSoonVisible(true)}
                             >
-                                <Text style={s.premiumBtnText}>Upgrade</Text>
-                                <Text style={s.premiumBtnPrice}>₹99/mo</Text>
+                                <Text style={s.premiumBtnText}>{t('dash.upgrade')}</Text>
+                                <Text style={s.premiumBtnPrice}>{t('dash.perMonth')}</Text>
                             </TouchableOpacity>
                         </LinearGradient>
                     </GlassCard> */}
@@ -988,7 +990,7 @@ export default function DashboardScreen() {
                             }}
                         >
                             <MaterialCommunityIcons name="numeric" size={22} color={T.white} />
-                            <Text style={s.moreMenuText}>Our Numbers</Text>
+                            <Text style={s.moreMenuText}>{t('dash.ourNumbers')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={s.moreMenuItem}
@@ -999,7 +1001,7 @@ export default function DashboardScreen() {
                             }}
                         >
                             <Feather name="log-out" size={20} color={T.red} />
-                            <Text style={[s.moreMenuText, { color: T.red }]}>Sign Out</Text>
+                            <Text style={[s.moreMenuText, { color: T.red }]}>{t('dash.signOut')}</Text>
                         </TouchableOpacity>
                     </View>
                 </TouchableOpacity>
@@ -1012,11 +1014,11 @@ export default function DashboardScreen() {
                         <View style={s.darkModalIcon}>
                             <MaterialCommunityIcons name="trophy" size={36} color={T.gold} />
                         </View>
-                        <Text style={s.darkModalTitle}>🎉 Winners Announced</Text>
+                        <Text style={s.darkModalTitle}>{t('dash.winnersAnnounced')}</Text>
                         <Text style={s.darkModalBody}>{winnerAnnouncement?.message}</Text>
                         <View style={s.darkModalBtns}>
                             <TouchableOpacity style={s.darkBtnGhost} onPress={() => setWinnerPopupVisible(false)}>
-                                <Text style={s.darkBtnGhostText}>Close</Text>
+                                <Text style={s.darkBtnGhostText}>{t('common.close')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={s.darkBtnPrimary}
@@ -1036,7 +1038,7 @@ export default function DashboardScreen() {
                                     router.push('/winners');
                                 }}
                             >
-                                <Text style={s.darkBtnPrimaryText}>See Winners</Text>
+                                <Text style={s.darkBtnPrimaryText}>{t('dash.seeWinners')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1050,20 +1052,20 @@ export default function DashboardScreen() {
                         <View style={[s.darkModalIcon, { backgroundColor: T.goldDim }]}>
                             <MaterialCommunityIcons name="timer-sand-complete" size={36} color={T.gold} />
                         </View>
-                        <Text style={s.darkModalTitle}>Daily Limit Reached</Text>
+                        <Text style={s.darkModalTitle}>{t('dash.dailyLimit')}</Text>
                         <Text style={s.darkModalBody}>
-                            You've watched {adsWatchedToday} of {dailyLimit} ads today.{"\n"}Come back tomorrow or spin the wheel for extra picks!
+                            {t('dash.dailyLimitMsg', { done: adsWatchedToday, limit: dailyLimit })}
                         </Text>
                         <View style={[s.darkModalBtns, { gap: 10 }]}>
                             <TouchableOpacity style={s.darkBtnGhost} onPress={() => setAdLimitModalVisible(false)}>
-                                <Text style={s.darkBtnGhostText}>Got It</Text>
+                                <Text style={s.darkBtnGhostText}>{t('dash.gotIt')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[s.darkBtnPrimary, { backgroundColor: T.purple }]}
                                 onPress={() => { setAdLimitModalVisible(false); setSpinModalVisible(true); }}
                             >
                                 <MaterialCommunityIcons name="ferris-wheel" size={16} color="#fff" />
-                                <Text style={[s.darkBtnPrimaryText, { marginLeft: 6 }]}>Spin Wheel</Text>
+                                <Text style={[s.darkBtnPrimaryText, { marginLeft: 6 }]}>{t('dash.spinWheel')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1083,10 +1085,10 @@ export default function DashboardScreen() {
                         <View style={[s.darkModalIcon, { backgroundColor: T.blueDim }]}>
                             <Feather name="headphones" size={28} color={T.blue} />
                         </View>
-                        <Text style={s.darkModalTitle}>Customer Support</Text>
-                        <Text style={s.darkModalBody}>Describe your issue and we'll get back to you.</Text>
+                        <Text style={s.darkModalTitle}>{t('dash.supportTitle')}</Text>
+                        <Text style={s.darkModalBody}>{t('dash.supportBody')}</Text>
 
-                        <Text style={s.inputLabel}>Your Email</Text>
+                        <Text style={s.inputLabel}>{t('dash.yourEmail')}</Text>
                         <TextInput
                             style={s.darkInput}
                             placeholder="your@email.com"
@@ -1097,10 +1099,10 @@ export default function DashboardScreen() {
                             autoCapitalize="none"
                             editable={!supportLoading}
                         />
-                        <Text style={s.inputLabel}>Message</Text>
+                        <Text style={s.inputLabel}>{t('dash.message')}</Text>
                         <TextInput
                             style={[s.darkInput, { height: 90, textAlignVertical: 'top' }]}
-                            placeholder="Describe your issue…"
+                            placeholder={t('dash.describe')}
                             placeholderTextColor={T.textMuted}
                             value={supportMessage}
                             onChangeText={setSupportMessage}
@@ -1110,13 +1112,13 @@ export default function DashboardScreen() {
                         />
                         <View style={s.darkModalBtns}>
                             <TouchableOpacity style={s.darkBtnGhost} onPress={() => setSupportModalVisible(false)} disabled={supportLoading}>
-                                <Text style={s.darkBtnGhostText}>Cancel</Text>
+                                <Text style={s.darkBtnGhostText}>{t('common.cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={s.darkBtnPrimary}
                                 disabled={supportLoading}
                                 onPress={async () => {
-                                    if (!supportMessage.trim()) { Alert.alert("Error", "Please enter a message."); return; }
+                                    if (!supportMessage.trim()) { Alert.alert(t('common.error'), t('dash.enterMsg')); return; }
                                     setSupportLoading(true);
                                     try {
                                         const token = await AuthService.getValidAccessToken();
@@ -1131,13 +1133,13 @@ export default function DashboardScreen() {
                                             body: JSON.stringify({ email: supportEmail.trim(), message: supportMessage.trim() }),
                                         });
                                         const data = await res.json();
-                                        if (res.ok) { Alert.alert("Sent!", data.message || "Your message has been sent."); setSupportModalVisible(false); }
-                                        else { Alert.alert("Error", data.error || "Failed to send message."); }
-                                    } catch (err) { Alert.alert("Error", "Network error."); }
+                                        if (res.ok) { Alert.alert(t('dash.sent'), data.message || t('dash.sentMsg')); setSupportModalVisible(false); }
+                                        else { Alert.alert(t('common.error'), data.error || t('dash.sendFail')); }
+                                    } catch (err) { Alert.alert(t('common.error'), t('common.networkError')); }
                                     finally { setSupportLoading(false); }
                                 }}
                             >
-                                {supportLoading ? <ActivityIndicator color="#fff" /> : <Text style={s.darkBtnPrimaryText}>Send</Text>}
+                                {supportLoading ? <ActivityIndicator color="#fff" /> : <Text style={s.darkBtnPrimaryText}>{t('dash.send')}</Text>}
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1151,10 +1153,10 @@ export default function DashboardScreen() {
                         <View style={[s.darkModalIcon, { backgroundColor: T.purpleDim }]}>
                             <MaterialCommunityIcons name="rocket-launch-outline" size={32} color={T.purple} />
                         </View>
-                        <Text style={s.darkModalTitle}>Coming Soon</Text>
-                        <Text style={s.darkModalBody}>Premium membership will be available shortly. Stay tuned!</Text>
+                        <Text style={s.darkModalTitle}>{t('dash.comingSoon')}</Text>
+                        <Text style={s.darkModalBody}>{t('dash.premiumSoon')}</Text>
                         <TouchableOpacity style={[s.darkBtnPrimary, { width: '100%', justifyContent: 'center' }]} onPress={() => setComingSoonVisible(false)}>
-                            <Text style={s.darkBtnPrimaryText}>Got It</Text>
+                            <Text style={s.darkBtnPrimaryText}>{t('dash.gotIt')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1188,21 +1190,21 @@ export default function DashboardScreen() {
                                 <Text style={s.sidebarWalletText}>₹{walletBalance.toFixed(2)}</Text>
                                 <View style={s.sidebarWalletDivider} />
                                 <Ionicons name="flame" size={14} color={T.green} />
-                                <Text style={s.sidebarWalletText}>{streak} Day Streak</Text>
+                                <Text style={s.sidebarWalletText}>{t('dash.dayStreak', { n: streak })}</Text>
                             </View>
                         </LinearGradient>
 
                         <ScrollView style={s.flex1} contentContainerStyle={s.sidebarNav} showsVerticalScrollIndicator={false}>
-                            <Text style={s.sidebarNavTitle}>Navigation</Text>
+                            <Text style={s.sidebarNavTitle}>{t('dash.navigation')}</Text>
                             {[
-                                { icon: "view-dashboard-outline", label: "Dashboard", route: null, lib: "mci" },
-                                { icon: "target", label: "Pick Number", route: "/draw", lib: "mci" },
-                                { icon: "wallet-outline", label: "Wallet", route: "/wallet", lib: "mci" },
-                                { icon: "trophy-outline", label: "Winners", route: "/winners", lib: "mci" },
-                                { icon: "account-group-outline", label: "Referrals", route: "/referral", lib: "mci" },
-                                { icon: "account-outline", label: "Profile", route: "/profile", lib: "mci" },
-                                { icon: "cog-outline", label: "Settings", route: "/settings", lib: "mci" },
-                                ...(isAdmin ? [{ icon: "shield-check-outline", label: "Admin Console", route: "/admin", lib: "mci" }] : []),
+                                { icon: "view-dashboard-outline", label: t('dash.dashboard'), route: null, lib: "mci" },
+                                { icon: "target", label: t('dash.pickNumber'), route: "/draw", lib: "mci" },
+                                { icon: "wallet-outline", label: t('profile.wallet'), route: "/wallet", lib: "mci" },
+                                { icon: "trophy-outline", label: t('tabs.winners'), route: "/winners", lib: "mci" },
+                                { icon: "account-group-outline", label: t('profile.referrals'), route: "/referral", lib: "mci" },
+                                { icon: "account-outline", label: t('tabs.profile'), route: "/profile", lib: "mci" },
+                                { icon: "cog-outline", label: t('profile.settings'), route: "/settings", lib: "mci" },
+                                ...(isAdmin ? [{ icon: "shield-check-outline", label: t('dash.adminConsole'), route: "/admin", lib: "mci" }] : []),
                             ].map((item, i) => (
                                 <TouchableOpacity
                                     key={i}
@@ -1236,7 +1238,7 @@ export default function DashboardScreen() {
                             }}
                         >
                             <Feather name="log-out" size={18} color={T.red} />
-                            <Text style={s.sidebarLogoutText}>Sign Out</Text>
+                            <Text style={s.sidebarLogoutText}>{t('dash.signOut')}</Text>
                         </TouchableOpacity>
                     </Animated.View>
             </Modal>

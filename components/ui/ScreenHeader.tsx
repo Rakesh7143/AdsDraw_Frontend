@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '@/utils/navigation';
 
+import { useT } from '@/i18n';
 type Props = {
   title: string;
   subtitle?: string;
@@ -13,10 +14,11 @@ type Props = {
 
 /** Transparent header that sits on the Argon gradient: white back chip, title, optional right action. */
 export default function ScreenHeader({ title, subtitle, right, onBack }: Props) {
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.row, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={onBack ?? (() => goBack())} style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7 }]} hitSlop={8} accessibilityLabel="Go back">
+      <Pressable onPress={onBack ?? (() => goBack())} style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7 }]} hitSlop={8} accessibilityLabel={t('a11y.goBack')}>
         <Feather name="arrow-left" size={20} color="#FFFFFF" />
       </Pressable>
       <View style={styles.titles}>

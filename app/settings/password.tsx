@@ -14,7 +14,9 @@ import ApiService from '@/utils/api';
 import TokenStorage from '@/utils/token';
 import { goBack } from '@/utils/navigation';
 
+import { translate as tr, useT } from '@/i18n';
 export default function ChangePasswordScreen() {
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -40,9 +42,9 @@ export default function ChangePasswordScreen() {
         return;
       }
       await TokenStorage.saveTokens(data.access, data.refresh); // stay signed in on this phone
-      Alert.alert('Password changed', logoutOthers ? 'Other devices have been signed out.' : 'Your password was updated.', [{ text: 'OK', onPress: () => goBack('/settings') }]);
+      Alert.alert(tr('cpw.changed'), logoutOthers ? tr('cpw.othersOut') : tr('cpw.updated'), [{ text: tr('common.ok'), onPress: () => goBack('/settings') }]);
     } catch {
-      setErrors({ general: 'Network error' });
+      setErrors({ general: tr('common.networkError') });
     } finally {
       setBusy(false);
     }
@@ -52,21 +54,21 @@ export default function ChangePasswordScreen() {
     <AppBackground>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-          <ScreenHeader title="Change password" subtitle="Keep your account secure" />
+          <ScreenHeader title={t('settings.changePassword')} subtitle={t('cpw.sub')} />
           <View style={styles.body}>
             <GlassCard>
-              <PasswordField label="Current password" mode="login" value={current} onChangeText={setCurrent} placeholder="Current password" error={errors.current_password} />
-              <PasswordField label="New password" mode="create" value={next} onChangeText={setNext} compareTo={confirm || undefined} placeholder="New password" error={errors.new_password} />
-              <PasswordField label="Confirm new password" mode="confirm" value={confirm} onChangeText={setConfirm} compareTo={next} placeholder="Repeat new password" error={errors.confirm} />
+              <PasswordField label={t('cpw.current')} mode="login" value={current} onChangeText={setCurrent} placeholder={t('cpw.current')} error={errors.current_password} />
+              <PasswordField label={t('cpw.new')} mode="create" value={next} onChangeText={setNext} compareTo={confirm || undefined} placeholder={t('cpw.new')} error={errors.new_password} />
+              <PasswordField label={t('cpw.confirm')} mode="confirm" value={confirm} onChangeText={setConfirm} compareTo={next} placeholder={t('cpw.repeat')} error={errors.confirm} />
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.switchTitle}>Sign out other devices</Text>
-                  <Text style={styles.switchSub}>Recommended if you think someone knows your password</Text>
+                  <Text style={styles.switchTitle}>{t('settings.signOutOthers')}</Text>
+                  <Text style={styles.switchSub}>{t('cpw.recommended')}</Text>
                 </View>
                 <Switch value={logoutOthers} onValueChange={setLogoutOthers} trackColor={{ true: '#5E72E4', false: '#DEE2E6' }} thumbColor="#FFFFFF" />
               </View>
               {errors.general ? <Text style={styles.error}>{errors.general}</Text> : null}
-              <GradientButton title="Update password" onPress={save} loading={busy} disabled={!current || !next || !confirm} style={{ marginTop: 8 }} />
+              <GradientButton title={t('cpw.update')} onPress={save} loading={busy} disabled={!current || !next || !confirm} style={{ marginTop: 8 }} />
             </GlassCard>
           </View>
         </ScrollView>

@@ -8,27 +8,29 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { TodayStats } from '@/utils/gamesApi';
 
+import { type TKey, useT } from '@/i18n';
+
 type State = 'first' | 'open' | 'done';
 
-const COPY: Record<State, { icon: string; title: string; text: string; colors: [string, string]; tint: string }> = {
+const COPY: Record<State, { icon: string; title: TKey; text: TKey; colors: [string, string]; tint: string }> = {
   first: {
     icon: 'trophy-award',
-    title: 'First-win bonus is waiting',
-    text: 'Win any game today to collect today’s biggest coin reward.',
+    title: 'coin.firstTitle',
+    text: 'coin.firstText',
     colors: ['#8A5A00', '#E0A100'],
     tint: '#FFE9A3',
   },
   open: {
     icon: 'star-four-points',
-    title: 'Coins are on',
-    text: 'Every win earns coins, and gold coins pop up while you play.',
+    title: 'coin.openTitle',
+    text: 'coin.openText',
     colors: ['#1A7F5A', '#2DCE89'],
     tint: '#D7FFE9',
   },
   done: {
     icon: 'weather-night',
-    title: 'Today’s coins collected',
-    text: 'Play for fun and beat your best score. Coins are back tomorrow.',
+    title: 'coin.doneTitle',
+    text: 'coin.doneText',
     colors: ['#2E3A6E', '#5E72E4'],
     tint: '#DCE3FF',
   },
@@ -42,13 +44,14 @@ export function coinState(today?: TodayStats | null): State {
 
 /** Full card (games hub). `compact` = one-line strip (game screen). */
 export default function CoinStatus({ today, compact = false }: { today?: TodayStats | null; compact?: boolean }) {
+  const { t } = useT();
   const c = COPY[coinState(today)];
   if (compact) {
     return (
       <View style={[st.strip, { borderColor: c.colors[1] + '66', backgroundColor: c.colors[1] + '1F' }]}>
         <MaterialCommunityIcons name={c.icon as any} size={18} color={c.tint} />
         <Text style={[st.stripText, { color: c.tint }]} numberOfLines={2}>
-          <Text style={st.bold}>{c.title}. </Text>{c.text}
+          <Text style={st.bold}>{t(c.title)}. </Text>{t(c.text)}
         </Text>
       </View>
     );
@@ -57,9 +60,9 @@ export default function CoinStatus({ today, compact = false }: { today?: TodaySt
     <LinearGradient colors={c.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.card}>
       <View style={st.icon}><MaterialCommunityIcons name={c.icon as any} size={26} color="#fff" /></View>
       <View style={{ flex: 1 }}>
-        <Text style={st.kicker}>TODAY</Text>
-        <Text style={st.title}>{c.title}</Text>
-        <Text style={st.text}>{c.text}</Text>
+        <Text style={st.kicker}>{t('coin.today')}</Text>
+        <Text style={st.title}>{t(c.title)}</Text>
+        <Text style={st.text}>{t(c.text)}</Text>
       </View>
     </LinearGradient>
   );

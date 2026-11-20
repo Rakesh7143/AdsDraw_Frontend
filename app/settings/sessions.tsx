@@ -14,7 +14,9 @@ import { DEVICE_NAME } from '@/utils/device';
 import { useTimeFormat } from '@/utils/timeFormat';
 
 
+import { useT } from '@/i18n';
 export default function LoginActivityScreen() {
+  const { t } = useT();
   const tf = useTimeFormat();
   const when = (iso: string) => tf.dateTime(iso, { year: true });
   const insets = useSafeAreaInsets();
@@ -30,13 +32,13 @@ export default function LoginActivityScreen() {
   return (
     <AppBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}>
-        <ScreenHeader title="Login activity" subtitle="Recent sign-ins to your account" />
+        <ScreenHeader title={t('settings.loginActivity')} subtitle={t('sess.sub')} />
         <View style={styles.body}>
           <GlassCard padded={false}>
             {events === null ? (
               <View style={{ padding: 30 }}><ActivityIndicator color="#5E72E4" /></View>
             ) : events.length === 0 ? (
-              <Text style={styles.empty}>No sign-ins recorded yet.</Text>
+              <Text style={styles.empty}>{t('sess.none')}</Text>
             ) : (
               events.map((e, i) => {
                 const thisPhone = e.device === DEVICE_NAME && i === 0;
@@ -47,15 +49,15 @@ export default function LoginActivityScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.device}>{e.device}</Text>
-                      <Text style={styles.meta}>{when(e.at)} · {e.method === 'google' ? 'Google' : 'Password'}{e.ip ? ` · ${e.ip}` : ''}</Text>
+                      <Text style={styles.meta}>{when(e.at)} · {e.method === 'google' ? 'Google' : t('sess.password')}{e.ip ? ` · ${e.ip}` : ''}</Text>
                     </View>
-                    {thisPhone ? <Text style={styles.current}>This phone</Text> : null}
+                    {thisPhone ? <Text style={styles.current}>{t('sess.thisPhone')}</Text> : null}
                   </View>
                 );
               })
             )}
           </GlassCard>
-          <Text style={styles.footer}>Don’t recognise a sign-in? Change your password and use “Sign out other devices” in Settings.</Text>
+          <Text style={styles.footer}>{t('sess.footer')}</Text>
         </View>
       </ScrollView>
     </AppBackground>

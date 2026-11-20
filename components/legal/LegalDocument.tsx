@@ -17,6 +17,7 @@ import { SUPPORT_EMAIL, WEBSITE_URL } from '@/constants/config';
 import { getAppConfig } from '@/utils/appConfig';
 import { goBack } from '@/utils/navigation';
 
+import { useT } from '@/i18n';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export type LegalBlock =
@@ -70,6 +71,7 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   const offsets = useRef<Record<string, number>>({});
+  const { t, lang } = useT();
   const [info, setInfo] = useState<Info>(DEFAULT_INFO);
   const [tocOpen, setTocOpen] = useState(true);
   const [showTop, setShowTop] = useState(false);
@@ -107,9 +109,9 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
     <AppBackground>
       <ScreenHeader
         title={doc.title}
-        subtitle={`Effective ${doc.effective}`}
+        subtitle={t('legalui.effective', { date: doc.effective })}
         onBack={() => goBack('/')}
-        right={<HeaderChip label="Open on the web" onPress={() => openLegalWeb(doc.slug as 'terms')} icon={<Ionicons name="globe-outline" size={20} color="#FFFFFF" />} />}
+        right={<HeaderChip label={t('legalui.openWeb')} onPress={() => openLegalWeb(doc.slug as 'terms')} icon={<Ionicons name="globe-outline" size={20} color="#FFFFFF" />} />}
       />
 
       <ScrollView
@@ -126,15 +128,15 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
           <Text style={styles.heroTag}>{doc.tagline}</Text>
           <View style={styles.chips}>
             <Chip icon="calendar-outline" text={doc.effective} />
-            <Chip icon="git-branch-outline" text={`Version ${doc.version}`} />
-            <Chip icon="time-outline" text={`${doc.sections.length} sections`} />
+            <Chip icon="git-branch-outline" text={t('legalui.version', { v: doc.version })} />
+            <Chip icon="time-outline" text={t('legalui.sections', { n: doc.sections.length })} />
           </View>
         </View>
 
         {/* ─── KEY POINTS ───────────────────────────────── */}
         {doc.highlights?.length ? (
           <View style={styles.card}>
-            <Text style={styles.kicker}>At a glance</Text>
+            <Text style={styles.kicker}>{t('legalui.glance')}</Text>
             <View style={styles.hlGrid}>
               {doc.highlights.map((h, i) => {
                 const tint = HIGHLIGHT_TINTS[i % HIGHLIGHT_TINTS.length];
@@ -152,6 +154,13 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
           </View>
         ) : null}
 
+        {lang !== 'en' ? (
+          <View style={[styles.note, styles.noteInfo, { marginBottom: 14 }]}>
+            <Ionicons name="language-outline" size={20} color={Brand.indigo} style={{ marginTop: 1 }} />
+            <Text style={styles.noteText}>{t('legalui.englishNote')}</Text>
+          </View>
+        ) : null}
+
         {/* ─── INTRO ────────────────────────────────────── */}
         <View style={styles.card}>
           <Rich text={doc.intro} info={info} style={styles.intro} />
@@ -160,7 +169,7 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
         {/* ─── CONTENTS ─────────────────────────────────── */}
         <View style={styles.card}>
           <Pressable style={styles.tocHead} onPress={() => setTocOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: tocOpen }}>
-            <Text style={styles.kicker}>Contents</Text>
+            <Text style={styles.kicker}>{t('legalui.contents')}</Text>
             <Ionicons name={tocOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Card.muted} />
           </Pressable>
           {tocOpen && doc.sections.map((s, i) => (
@@ -191,8 +200,8 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
         {/* ─── FOOTER ───────────────────────────────────── */}
         <View style={styles.card}>
           <FooterLink icon={other.icon} label={other.label} onPress={() => router.push(other.route)} />
-          <FooterLink icon="trash-outline" label="How to delete your account" onPress={() => openLegalWeb('delete-account')} />
-          <FooterLink icon="globe-outline" label="Read this on the web" onPress={() => openLegalWeb(doc.slug as 'terms')} last />
+          <FooterLink icon="trash-outline" label={t('legalui.howDelete')} onPress={() => openLegalWeb('delete-account')} />
+          <FooterLink icon="globe-outline" label={t('legalui.readWeb')} onPress={() => openLegalWeb(doc.slug as 'terms')} last />
         </View>
         <Text style={styles.copy}>© {year} {info.company}. All rights reserved.</Text>
       </ScrollView>
@@ -201,7 +210,7 @@ export default function LegalDocument({ doc, icon }: { doc: LegalDoc; icon: Icon
         <Pressable
           style={[styles.toTop, { bottom: insets.bottom + 20 }]}
           onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
-          accessibilityLabel="Back to top"
+          accessibilityLabel={t('legalui.backTop')}
         >
           <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
         </Pressable>
@@ -255,13 +264,14 @@ function Block({ block: b, info }: { block: LegalBlock; info: Info }) {
 }
 
 function ContactCard({ info }: { info: Info }) {
+  const { t } = useT();
   const mail = (subject: string) => Linking.openURL(`mailto:${info.support_email}?subject=${encodeURIComponent(subject)}`);
   return (
     <View style={styles.contact}>
-      <ContactRow icon="mail-outline" tint={Brand.indigo} label="Email" value={info.support_email} onPress={() => mail('Roz Pick: privacy / terms question')} />
-      <ContactRow icon="person-circle-outline" tint={Brand.primary} label="Grievance Officer" value={info.grievance_officer} sub={info.support_email} onPress={() => mail('Grievance')} />
-      <ContactRow icon="business-outline" tint={Brand.violet} label="Operated by" value={info.company} sub={info.address || undefined} />
-      <ContactRow icon="globe-outline" tint={Brand.info} label="Website" value={info.website.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(info.website)} last />
+      <ContactRow icon="mail-outline" tint={Brand.indigo} label={t('profile.email')} value={info.support_email} onPress={() => mail('Roz Pick: privacy / terms question')} />
+      <ContactRow icon="person-circle-outline" tint={Brand.primary} label={t('legalui.grievance')} value={info.grievance_officer} sub={info.support_email} onPress={() => mail('Grievance')} />
+      <ContactRow icon="business-outline" tint={Brand.violet} label={t('legalui.operatedBy')} value={info.company} sub={info.address || undefined} />
+      <ContactRow icon="globe-outline" tint={Brand.info} label={t('about.website')} value={info.website.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(info.website)} last />
     </View>
   );
 }

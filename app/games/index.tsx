@@ -17,12 +17,13 @@ import { GamesApi, type CoinEntry, type GamesHome, type GameStats } from '@/util
 import { friendlyError } from '@/utils/friendlyError';
 import { resetToLogin } from '@/utils/navigation';
 
+import { localeOf, translate as tr, type TKey, useT } from '@/i18n';
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-IN');
-const KIND_LABEL: Record<CoinEntry['kind'], string> = {
-  pickup: 'Bonus coin',
-  goal: 'Win reward',
-  playtime: 'Play-time bonus',
-  convert: 'Converted to wallet',
+const KIND_LABEL: Record<CoinEntry['kind'], TKey> = {
+  pickup: 'games.kindPickup',
+  goal: 'games.kindWin',
+  playtime: 'games.kindPlaytime',
+  convert: 'games.kindConvert',
 };
 
 function Coin({ size = 18 }: { size?: number }) {
@@ -42,6 +43,7 @@ function Bar({ value, color }: { value: number; color: string }) {
 }
 
 export default function GamesHub() {
+  const { t } = useT();
   const [data, setData] = useState<GamesHome | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -53,7 +55,7 @@ export default function GamesHub() {
       setData(await GamesApi.home());
       setError('');
     } catch (e: any) {
-      if (e?.message !== 'SESSION_EXPIRED') setError(friendlyError(e, 'Could not load games.'));
+      if (e?.message !== 'SESSION_EXPIRED') setError(friendlyError(e, tr('games.loadFail')));
       else resetToLogin();
     } finally {
       setLoading(false);
@@ -77,18 +79,18 @@ export default function GamesHub() {
   const convert = () => {
     if (!w || !canConvert) return;
     const coins = Math.floor(w.coins / w.block) * w.block;
-    Alert.alert('Convert coins', `Convert ${fmt(coins)} coins into ₹${fmt(w.convertible_rupees)} in your wallet?`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('games.convertTitle'), t('games.convertMsg', { coins: fmt(coins), rupees: fmt(w.convertible_rupees) }), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Convert',
+        text: t('games.convert'),
         onPress: async () => {
           setConverting(true);
           try {
             const r = await GamesApi.convert();
-            Alert.alert('Done', `₹${fmt(r.rupees)} added to your wallet.\nWallet balance: ₹${fmt(r.money_balance)}`);
+            Alert.alert(tr('common.done'), tr('games.converted', { rupees: fmt(r.rupees), balance: fmt(r.money_balance) }));
             load();
           } catch (e: any) {
-            Alert.alert('Could not convert', friendlyError(e, 'Please try again.'));
+            Alert.alert(tr('games.convertFail'), friendlyError(e, tr('common.tryAgain')));
           } finally {
             setConverting(false);
           }
@@ -102,7 +104,7 @@ export default function GamesHub() {
       {/* No open animation here: on Android the app-wide fade_from_bottom transition can get stuck fully
           transparent when a screen this heavy mounts during it, leaving only the blue window background. */}
       <Stack.Screen options={{ animation: 'none' }} />
-      <ScreenHeader title="Games" subtitle="Play, score and earn coins" />
+      <ScreenHeader title={t('games.title')} subtitle={t('games.subtitle')} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE + 16 }}
         showsVerticalScrollIndicator={false}
@@ -112,14 +114,14 @@ export default function GamesHub() {
           <View style={s.walletTop}>
             <Coin size={44} />
             <View style={{ flex: 1 }}>
-              <Text style={s.walletLabel}>YOUR COINS</Text>
+              <Text style={s.walletLabel}>{t('games.yourCoins')}</Text>
               <Text style={s.walletCoins}>{w ? fmt(w.coins) : '—'}</Text>
             </View>
             <Pressable
               onPress={convert}
               disabled={!canConvert || converting}
               style={({ pressed }) => [s.convertBtn, !canConvert && s.convertOff, pressed && { opacity: 0.8 }]}>
-              {converting ? <ActivityIndicator color="#1B1340" /> : <Text style={[s.convertText, !canConvert && { color: 'rgba(255,255,255,0.7)' }]}>{canConvert ? `Get ₹${fmt(w!.convertible_rupees)}` : 'Convert'}</Text>}
+              {converting ? <ActivityIndicator color="#1B1340" /> : <Text style={[s.convertText, !canConvert && { color: 'rgba(255,255,255,0.7)' }]}>{canConvert ? t('games.get', { amount: fmt(w!.convertible_rupees) }) : t('games.convert')}</Text>}
             </Pressable>
           </View>
           {w ? (
@@ -127,8 +129,8 @@ export default function GamesHub() {
               <Bar value={(w.coins % w.block) / w.block} color="#FFD54A" />
               <Text style={s.walletHint}>
                 {canConvert
-                  ? `You can convert now. Every ${fmt(w.block)} coins = ₹${fmt(w.rupees_per_block)}.`
-                  : `${fmt(w.to_next)} more coins to convert · ${fmt(w.block)} coins = ₹${fmt(w.rupees_per_block)}`}
+                  ? t('games.canConvert', { block: fmt(w.block), rupees: fmt(w.rupees_per_block) })
+                  : t('games.toConvert', { n: fmt(w.to_next), block: fmt(w.block), rupees: fmt(w.rupees_per_block) })}
               </Text>
             </>
           ) : null}
@@ -139,13 +141,13 @@ export default function GamesHub() {
 
         {error ? (
           <Pressable onPress={() => { setLoading(true); load(); }} style={s.error}>
-            <Text style={s.errorText}>{error.replace(/[.!]+$/, '')}. Tap to retry.</Text>
+            <Text style={s.errorText}>{t('games.tapRetry', { error: error.replace(/[.!।]+$/, '') })}</Text>
           </Pressable>
         ) : null}
         {loading && !data ? <ActivityIndicator color="#fff" style={{ marginTop: 30 }} /> : null}
 
         {/* games */}
-        <Text style={s.section}>All games</Text>
+        <Text style={s.section}>{t('games.allGames')}</Text>
         <View style={s.grid}>
           {GAMES.map((g) => {
             const st = stats[g.slug];
@@ -157,10 +159,10 @@ export default function GamesHub() {
                     <GameIcon slug={g.slug} size={58} />
                   </View>
                   <Text style={s.cardName} numberOfLines={1}>{g.name}</Text>
-                  <Text style={s.cardTag} numberOfLines={2}>{g.tagline}</Text>
+                  <Text style={s.cardTag} numberOfLines={2}>{t(`game.${g.slug}.tagline` as TKey)}</Text>
                   <View style={s.cardFoot}>
-                    <View style={s.chip}><Text style={s.chipText}>Best {fmt(st?.best_score || 0)}</Text></View>
-                    <View style={s.chip}><Text style={s.chipText}>Stage {st?.stage || 1}</Text></View>
+                    <View style={s.chip}><Text style={s.chipText}>{t('games.best', { n: fmt(st?.best_score || 0) })}</Text></View>
+                    <View style={s.chip}><Text style={s.chipText}>{t('games.stage', { n: st?.stage || 1 })}</Text></View>
                   </View>
                 </LinearGradient>
               </Pressable>
@@ -170,19 +172,19 @@ export default function GamesHub() {
 
         {/* all scores in one place */}
         <View style={s.sectionRow}>
-          <Text style={[s.section, { marginTop: 0, marginBottom: 0 }]}>My scores</Text>
-          <Pressable onPress={() => router.push('/games/history' as Href)} style={({ pressed }) => [s.historyBtn, pressed && { opacity: 0.75 }]} accessibilityLabel="Open my game history">
+          <Text style={[s.section, { marginTop: 0, marginBottom: 0 }]}>{t('games.myScores')}</Text>
+          <Pressable onPress={() => router.push('/games/history' as Href)} style={({ pressed }) => [s.historyBtn, pressed && { opacity: 0.75 }]} accessibilityLabel={t('games.openHistory')}>
             <MaterialCommunityIcons name="chart-bar" size={15} color="#fff" />
-            <Text style={s.historyText}>History & charts</Text>
+            <Text style={s.historyText}>{t('games.historyCharts')}</Text>
           </Pressable>
         </View>
         <View style={s.table}>
           <View style={[s.tr, s.thRow]}>
-            <Text style={[s.th, { flex: 2.2, textAlign: 'left' }]}>Game</Text>
-            <Text style={s.th}>Best</Text>
-            <Text style={s.th}>Last</Text>
-            <Text style={s.th}>Plays</Text>
-            <Text style={s.th}>Coins</Text>
+            <Text style={[s.th, { flex: 2.2, textAlign: 'left' }]}>{t('games.colGame')}</Text>
+            <Text style={s.th}>{t('games.colBest')}</Text>
+            <Text style={s.th}>{t('games.colLast')}</Text>
+            <Text style={s.th}>{t('games.colPlays')}</Text>
+            <Text style={s.th}>{t('games.colCoins')}</Text>
           </View>
           {GAMES.map((g, i) => {
             const st = stats[g.slug];
@@ -204,14 +206,14 @@ export default function GamesHub() {
         {/* coin history */}
         {data?.recent?.length ? (
           <>
-            <Text style={s.section}>Recent coins</Text>
+            <Text style={s.section}>{t('games.recentCoins')}</Text>
             <View style={s.table}>
               {data.recent.map((r, i) => (
                 <View key={i} style={[s.tr, i === data.recent.length - 1 && { borderBottomWidth: 0 }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.tdName}>{KIND_LABEL[r.kind] || r.kind}</Text>
+                    <Text style={s.tdName}>{KIND_LABEL[r.kind] ? t(KIND_LABEL[r.kind]) : r.kind}</Text>
                     <Text style={s.histSub} numberOfLines={1}>
-                      {[r.game, new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
+                      {[r.game, new Date(r.at).toLocaleString(localeOf(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                   <Text style={[s.histAmt, { color: r.amount < 0 ? '#FF8FA3' : '#7DFF8A' }]}>{r.amount > 0 ? '+' : '−'}{fmt(Math.abs(r.amount))}</Text>
@@ -222,9 +224,7 @@ export default function GamesHub() {
         ) : null}
 
         <Text style={s.note}>
-          How coins work: your first win of the day earns the biggest reward, every win after that earns more coins, and
-          gold coins pop up now and then while you play. Coins for each day are limited, so they build up over many days.
-          {' '}{fmt(w?.block ?? 1000)} coins = ₹{fmt(w?.rupees_per_block ?? 10)}.
+          {t('games.howCoins', { block: fmt(w?.block ?? 1000), rupees: fmt(w?.rupees_per_block ?? 10) })}
         </Text>
       </ScrollView>
     </AppBackground>

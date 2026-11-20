@@ -9,6 +9,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LogoImage } from '@/components/ui/AppLogo';
 import { useAutoAdBlock } from '@/utils/autoInterstitial';
 
+import { translate as tr, useT } from '@/i18n';
 const KEY = 'app_lock_enabled';
 
 // Loaded lazily: if the installed app was built before this native module was
@@ -38,12 +39,12 @@ export async function isAppLockEnabled() {
 export async function setAppLock(enable: boolean): Promise<{ ok: boolean; message?: string }> {
   if (enable) {
     const LocalAuthentication = biometrics();
-    if (!LocalAuthentication) return { ok: false, message: 'App lock needs the latest app build. Rebuild the app (npm run phone:build) and try again.' };
+    if (!LocalAuthentication) return { ok: false, message: tr('lock.rebuild') };
     const hasHw = await LocalAuthentication.hasHardwareAsync();
     const enrolled = await LocalAuthentication.isEnrolledAsync();
-    if (!hasHw || !enrolled) return { ok: false, message: 'Set up a fingerprint, face or screen lock on your phone first.' };
-    const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm to enable app lock', fallbackLabel: 'Use phone PIN' });
-    if (!r.success) return { ok: false, message: 'Verification cancelled.' };
+    if (!hasHw || !enrolled) return { ok: false, message: tr('lock.setup') };
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: tr('lock.confirm'), fallbackLabel: tr('lock.usePin') });
+    if (!r.success) return { ok: false, message: tr('lock.cancelled') };
   }
   try {
     if (enable) await SecureStore.setItemAsync(KEY, '1');
@@ -53,6 +54,7 @@ export async function setAppLock(enable: boolean): Promise<{ ok: boolean; messag
 }
 
 export default function AppLockGate({ children }: { children: React.ReactNode }) {
+  const { t } = useT();
   const [locked, setLocked] = useState(false);
   const [checking, setChecking] = useState(true);
   const backgroundAt = useRef<number | null>(null);
@@ -65,7 +67,7 @@ export default function AppLockGate({ children }: { children: React.ReactNode })
       setLocked(false); // module unavailable in this build: never trap the user
       return;
     }
-    const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Roz Pick', fallbackLabel: 'Use phone PIN' });
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: tr('lock.unlockPrompt'), fallbackLabel: tr('lock.usePin') });
     if (r.success) setLocked(false);
   }, []);
 
@@ -94,11 +96,11 @@ export default function AppLockGate({ children }: { children: React.ReactNode })
         <LinearGradient colors={['#5E72E4', '#825EE4']} style={StyleSheet.absoluteFill}>
           <View style={styles.center}>
             <LogoImage size={72} />
-            <Text style={styles.title}>Roz Pick is locked</Text>
-            <Text style={styles.sub}>Verify it’s you to continue</Text>
+            <Text style={styles.title}>{t('lock.locked')}</Text>
+            <Text style={styles.sub}>{t('lock.verify')}</Text>
             <Pressable onPress={unlock} style={styles.btn}>
               <Ionicons name="finger-print" size={22} color="#5E72E4" />
-              <Text style={styles.btnText}>Unlock</Text>
+              <Text style={styles.btnText}>{t('lock.unlock')}</Text>
             </Pressable>
           </View>
         </LinearGradient>

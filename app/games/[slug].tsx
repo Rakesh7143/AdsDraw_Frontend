@@ -24,6 +24,7 @@ import { GamesApi, type GameStats, type TodayStats } from '@/utils/gamesApi';
 import { friendlyError } from '@/utils/friendlyError';
 import { resetToLogin } from '@/utils/navigation';
 
+import { translate as tr, type TKey, useT } from '@/i18n';
 const SOUND_KEY = 'games_sound';
 const GFX_SIMPLE_KEY = 'games_gfx_simple';
 /** quality tier the in-game FPS monitor settled on for this phone */
@@ -32,6 +33,7 @@ const MAP_KEY = 'games_map_';
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-IN');
 
 export default function GameScreen() {
+  const { t } = useT();
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
   const slug = String(rawSlug || '');
   const meta = gameMeta(slug);
@@ -118,7 +120,7 @@ export default function GameScreen() {
       setHtml(buildGameHtml(slug, config));
     } catch (e: any) {
       if (e?.message === 'SESSION_EXPIRED') resetToLogin();
-      else Alert.alert('Could not start the game', friendlyError(e, 'Please try again.'));
+      else Alert.alert(tr('games.startFail'), friendlyError(e, tr('common.tryAgain')));
     } finally {
       setStarting(false);
     }
@@ -126,9 +128,9 @@ export default function GameScreen() {
 
   const confirmNew = () => {
     if ((stats?.stage || 1) <= 1) return play('new');
-    Alert.alert('Start a new game?', `You are on stage ${stats?.stage}. A new game starts again from stage 1. Your best score is kept.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'New game', style: 'destructive', onPress: () => play('new') },
+    Alert.alert(tr('games.newTitle'), tr('games.newMsg', { n: stats?.stage ?? 1 }), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('games.newGame'), style: 'destructive', onPress: () => play('new') },
     ]);
   };
 
@@ -157,7 +159,7 @@ export default function GameScreen() {
     } else if (m.type === 'finish') {
       const id = session.current;
       session.current = null;
-      if (!id) return run(`RZ.onResult(${scriptJson({ error: 'This play was not saved.' })})`);
+      if (!id) return run(`RZ.onResult(${scriptJson({ error: tr('games.notSaved') })})`);
       try {
         const result = await GamesApi.finish(id, {
           score: Number(m.score) || 0,
@@ -173,7 +175,7 @@ export default function GameScreen() {
       try {
         run(`RZ.restart(${scriptJson(await newSession('continue'))})`);
       } catch (err: any) {
-        Alert.alert('Could not start the game', friendlyError(err, 'Please try again.'));
+        Alert.alert(tr('games.startFail'), friendlyError(err, tr('common.tryAgain')));
         exitGame();
       }
     } else if (m.type === 'ready') {
@@ -213,8 +215,8 @@ export default function GameScreen() {
   if (!meta || !hasGame(slug)) {
     return (
       <AppBackground>
-        <ScreenHeader title="Game" />
-        <Text style={s.missing}>This game is not available.</Text>
+        <ScreenHeader title={t('games.colGame')} />
+        <Text style={s.missing}>{t('games.notAvailable')}</Text>
       </AppBackground>
     );
   }
@@ -259,7 +261,7 @@ export default function GameScreen() {
 
   return (
     <AppBackground>
-      <ScreenHeader title={meta.name} subtitle={meta.tagline} />
+      <ScreenHeader title={meta.name} subtitle={t(`game.${slug}.tagline` as TKey)} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 28 }} showsVerticalScrollIndicator={false}>
         <LinearGradient colors={meta.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
           <MaterialCommunityIcons name={meta.icon as any} size={170} color="rgba(255,255,255,0.14)" style={s.heroGhost} />
@@ -268,9 +270,9 @@ export default function GameScreen() {
           </View>
           <Text style={s.heroName}>{meta.name}</Text>
           <View style={s.statRow}>
-            <View style={s.stat}><Text style={s.statValue}>{loading ? '—' : fmt(stats?.best_score || 0)}</Text><Text style={s.statLabel}>Best score</Text></View>
-            <View style={s.stat}><Text style={s.statValue}>{loading ? '—' : stage}</Text><Text style={s.statLabel}>Stage</Text></View>
-            <View style={s.stat}><Text style={s.statValue}>{loading ? '—' : fmt(stats?.plays || 0)}</Text><Text style={s.statLabel}>Plays</Text></View>
+            <View style={s.stat}><Text style={s.statValue}>{loading ? '—' : fmt(stats?.best_score || 0)}</Text><Text style={s.statLabel}>{t('games.bestScore')}</Text></View>
+            <View style={s.stat}><Text style={s.statValue}>{loading ? '—' : stage}</Text><Text style={s.statLabel}>{t('games.stageLabel')}</Text></View>
+            <View style={s.stat}><Text style={s.statValue}>{loading ? '—' : fmt(stats?.plays || 0)}</Text><Text style={s.statLabel}>{t('games.colPlays')}</Text></View>
           </View>
         </LinearGradient>
 
@@ -278,8 +280,8 @@ export default function GameScreen() {
           <View style={s.goal}>
             <MaterialCommunityIcons name="flag-checkered" size={20} color="#FFD54A" />
             <View style={{ flex: 1 }}>
-              <Text style={s.goalTitle}>Goal: {stats.goal}</Text>
-              <Text style={s.goalSub}>Clear stage {stage} to win this game and move up a stage.</Text>
+              <Text style={s.goalTitle}>{t('games.goal', { goal: stats.goal })}</Text>
+              <Text style={s.goalSub}>{t('games.clearStage', { n: stage })}</Text>
             </View>
           </View>
         ) : null}
@@ -288,7 +290,7 @@ export default function GameScreen() {
 
         {meta.maps ? (
           <>
-            <Text style={s.section}>Choose a map</Text>
+            <Text style={s.section}>{t('games.chooseMap')}</Text>
             <View style={s.maps}>
               {meta.maps.map((m) => (
                 <Pressable key={m.key} onPress={() => chooseMap(m.key)} style={[s.mapWrap, map === m.key && s.mapOn]}>
@@ -306,37 +308,37 @@ export default function GameScreen() {
           {starting ? <ActivityIndicator color="#1B1340" /> : (
             <>
               <Feather name="play" size={20} color="#1B1340" />
-              <Text style={s.primaryText}>{stage > 1 ? `Continue · Stage ${stage}` : 'Play'}</Text>
+              <Text style={s.primaryText}>{stage > 1 ? t('games.continueStage', { n: stage }) : t('games.play')}</Text>
             </>
           )}
         </Pressable>
         {stage > 1 ? (
           <Pressable onPress={confirmNew} disabled={starting} style={({ pressed }) => [s.secondary, pressed && { opacity: 0.75 }]}>
             <Feather name="rotate-ccw" size={17} color="#fff" />
-            <Text style={s.secondaryText}>New game (stage 1)</Text>
+            <Text style={s.secondaryText}>{t('games.newGameStage1')}</Text>
           </Pressable>
         ) : null}
 
         <View style={s.option}>
           <Feather name={sound ? 'volume-2' : 'volume-x'} size={19} color="#fff" />
-          <Text style={s.optionText}>Sound effects</Text>
+          <Text style={s.optionText}>{t('games.sound')}</Text>
           <Switch value={sound} onValueChange={toggleSound} trackColor={{ true: Brand.primary, false: 'rgba(255,255,255,0.25)' }} thumbColor="#fff" />
         </View>
         <View style={s.option}>
           <Feather name="zap" size={19} color="#fff" />
           <View style={{ flex: 1 }}>
-            <Text style={s.optionText}>Simple graphics</Text>
-            <Text style={s.optionSub}>Smoother play on older phones</Text>
+            <Text style={s.optionText}>{t('games.simple')}</Text>
+            <Text style={s.optionSub}>{t('games.simpleSub')}</Text>
           </View>
           <Switch value={simpleGfx} onValueChange={toggleSimpleGfx} trackColor={{ true: Brand.primary, false: 'rgba(255,255,255,0.25)' }} thumbColor="#fff" />
         </View>
 
-        <Text style={s.section}>How to play</Text>
+        <Text style={s.section}>{t('games.howToPlay')}</Text>
         <View style={s.how}>
           {meta.howTo.map((line, i) => (
             <View key={i} style={s.howRow}>
               <View style={s.howNum}><Text style={s.howNumText}>{i + 1}</Text></View>
-              <Text style={s.howText}>{line}</Text>
+              <Text style={s.howText}>{t(`game.${slug}.how${i + 1}` as TKey)}</Text>
             </View>
           ))}
         </View>

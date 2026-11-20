@@ -11,9 +11,11 @@ import ScreenHeader from '@/components/ui/ScreenHeader';
 import { Card, IconShape, IconTone } from '@/constants/brand';
 import ApiService from '@/utils/api';
 
+import { localeOf, useT } from '@/i18n';
 const TONE: Record<string, IconTone> = { Paid: 'success', Approved: 'info', Pending: 'warning', Rejected: 'danger' };
 
 export default function PayoutsScreen() {
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<any[] | null>(null);
   const [proof, setProof] = useState<string | null>(null);
@@ -30,13 +32,13 @@ export default function PayoutsScreen() {
   return (
     <AppBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}>
-        <ScreenHeader title="Payout history" subtitle="Every withdrawal, with payment proof" />
+        <ScreenHeader title={t('wallet.history')} subtitle={t('pay.sub')} />
         <View style={styles.body}>
           <GlassCard padded={false}>
             {rows === null ? (
               <View style={{ padding: 30 }}><ActivityIndicator color="#5E72E4" /></View>
             ) : rows.length === 0 ? (
-              <Text style={styles.empty}>No withdrawals yet.</Text>
+              <Text style={styles.empty}>{t('pay.none')}</Text>
             ) : (
               rows.map((w, i) => {
                 const tone = TONE[w.status] || 'default';
@@ -49,13 +51,13 @@ export default function PayoutsScreen() {
                       <Text style={styles.amount}>₹{Number(w.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Text>
                       <Text style={styles.meta}>
                         Requested {w.date}
-                        {w.paid_at ? ` · paid ${new Date(w.paid_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}
+                        {w.paid_at ? t('pay.paidOn', { date: new Date(w.paid_at).toLocaleDateString(localeOf(), { day: 'numeric', month: 'short' }) }) : ''}
                       </Text>
                     </View>
                     {w.proof_url ? (
                       <Pressable onPress={() => (isImage(w.proof_url) ? setProof(w.proof_url) : Linking.openURL(w.proof_url))} style={styles.proofBtn}>
                         <Ionicons name="receipt-outline" size={14} color="#1A8F63" />
-                        <Text style={styles.proofText}>Proof</Text>
+                        <Text style={styles.proofText}>{t('pay.proof')}</Text>
                       </Pressable>
                     ) : (
                       <View style={[styles.status, { backgroundColor: IconShape[tone].bg }]}>
@@ -73,7 +75,7 @@ export default function PayoutsScreen() {
       <Modal visible={!!proof} transparent animationType="fade" onRequestClose={() => setProof(null)}>
         <Pressable style={styles.overlay} onPress={() => setProof(null)}>
           {proof ? <Image source={{ uri: proof }} style={styles.proofImage} resizeMode="contain" /> : null}
-          <Text style={styles.close}>Tap anywhere to close</Text>
+          <Text style={styles.close}>{t('pay.tapClose')}</Text>
         </Pressable>
       </Modal>
     </AppBackground>

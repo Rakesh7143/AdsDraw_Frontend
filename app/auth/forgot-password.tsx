@@ -21,7 +21,9 @@ import AppLogo from '@/components/ui/AppLogo';
 import { Brand, Card } from '@/constants/brand';
 import { goBack } from '@/utils/navigation';
 
+import { translate as tr, useT } from '@/i18n';
 export default function ForgotPasswordScreen() {
+  const { t } = useT();
   const [step, setStep] = useState(1); // 1: email, 2: otp, 3: reset
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -30,7 +32,7 @@ export default function ForgotPasswordScreen() {
 
   const sendOtp = async () => {
     if (!email.trim()) {
-      Alert.alert('Error', 'Please enter your email');
+      Alert.alert(tr('common.error'), tr('auth.enterEmail'));
       return;
     }
     setLoading(true);
@@ -56,7 +58,7 @@ export default function ForgotPasswordScreen() {
 
   const verifyOtp = async () => {
     if (!otp.trim()) {
-      Alert.alert('Error', 'Please enter the OTP');
+      Alert.alert(tr('common.error'), tr('auth.enterOtp'));
       return;
     }
     setLoading(true);
@@ -81,7 +83,7 @@ export default function ForgotPasswordScreen() {
 
   const resetPassword = async () => {
     if (!newPassword.trim() || newPassword.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+      Alert.alert(tr('common.error'), tr('auth.pw6'));
       return;
     }
     setLoading(true);
@@ -117,18 +119,18 @@ export default function ForgotPasswordScreen() {
           <AppLogo size={76} wordmark="below" />
         </View>
         <View style={styles.card}>
-          <Text style={styles.title}>Reset Password</Text>
+          <Text style={styles.title}>{t('auth.resetTitle')}</Text>
           <Text style={styles.subtitle}>
             {step === 1
-              ? 'Enter your email to receive OTP'
+              ? t('auth.resetStep1')
               : step === 2
-              ? 'Enter the OTP sent to your email'
-              : 'Set a new password'}
+              ? t('auth.resetStep2')
+              : t('auth.resetStep3')}
           </Text>
 
           {step === 1 && (
             <>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>{t('auth.email')}</Text>
               <TextInput
                 style={styles.input}
                 placeholderTextColor="#ADB5BD"
@@ -140,7 +142,7 @@ export default function ForgotPasswordScreen() {
               />
               <TouchableOpacity style={styles.button} onPress={sendOtp} disabled={loading}>
                 <LinearGradient colors={['#5BE3A8', '#16C784', '#1AAE6F']} style={styles.buttonGradient}>
-                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>Send OTP</Text>}
+                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>{t('auth.sendOtp')}</Text>}
                 </LinearGradient>
               </TouchableOpacity>
             </>
@@ -152,7 +154,7 @@ export default function ForgotPasswordScreen() {
               <TextInput
                 style={styles.input}
                 placeholderTextColor="#ADB5BD"
-                placeholder="Enter 6-digit OTP"
+                placeholder={t('auth.otpPh')}
                 value={otp}
                 onChangeText={setOtp}
                 keyboardType="number-pad"
@@ -160,36 +162,36 @@ export default function ForgotPasswordScreen() {
               />
               <TouchableOpacity style={styles.button} onPress={verifyOtp} disabled={loading}>
                 <LinearGradient colors={['#5BE3A8', '#16C784', '#1AAE6F']} style={styles.buttonGradient}>
-                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>Verify OTP</Text>}
+                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>{t('auth.verifyOtp')}</Text>}
                 </LinearGradient>
               </TouchableOpacity>
               <TouchableOpacity onPress={sendOtp} style={{ marginTop: 12 }}>
-                <Text style={styles.resendText}>Resend OTP</Text>
+                <Text style={styles.resendText}>{t('auth.resend')}</Text>
               </TouchableOpacity>
             </>
           )}
 
           {step === 3 && (
             <>
-              <Text style={styles.label}>New Password</Text>
+              <Text style={styles.label}>{t('auth.newPw')}</Text>
               <TextInput
                 style={styles.input}
                 placeholderTextColor="#ADB5BD"
-                placeholder="Enter new password"
+                placeholder={t('auth.newPwPh')}
                 value={newPassword}
                 onChangeText={setNewPassword}
                 secureTextEntry
               />
               <TouchableOpacity style={styles.button} onPress={resetPassword} disabled={loading}>
                 <LinearGradient colors={['#5BE3A8', '#16C784', '#1AAE6F']} style={styles.buttonGradient}>
-                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>Reset Password</Text>}
+                  {loading ? <ActivityIndicator color={Brand.onPrimary} /> : <Text style={styles.buttonText}>{t('auth.resetTitle')}</Text>}
                 </LinearGradient>
               </TouchableOpacity>
             </>
           )}
         </View>
         <TouchableOpacity onPress={() => goBack('/auth/login')} style={{ marginTop: 20 }}>
-          <Text style={styles.backText}>← Back to login</Text>
+          <Text style={styles.backText}>{t('auth.backLogin')}</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>

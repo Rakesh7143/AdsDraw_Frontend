@@ -13,9 +13,11 @@ import ApiService from '@/utils/api';
 import { AppConfig, getAppConfig, pickCloseTime } from '@/utils/appConfig';
 import { useTimeFormat } from '@/utils/timeFormat';
 
+import { localeOf, useT } from '@/i18n';
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export default function FairPlayScreen() {
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [history, setHistory] = useState<any[] | null>(null);
@@ -35,53 +37,53 @@ export default function FairPlayScreen() {
   return (
     <AppBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }}>
-        <ScreenHeader title="How results work" subtitle="Clear rules, published results" />
+        <ScreenHeader title={t('settings.howResults')} subtitle={t('fair.subtitle')} />
         <View style={styles.body}>
           {!r ? (
             <GlassCard><ActivityIndicator color="#5E72E4" /></GlassCard>
           ) : (
             <GlassCard>
-              <Step n={1} tone="primary" icon="time-outline" title={`Pick a number before ${tf.clock(pickCloseTime(cfg).hhmm)}`}
-                text={`Choose one number from ${r.number_range[0]} to ${r.number_range[1]} each day${r.ads_for_daily_pick ? ` after watching ${r.ads_for_daily_pick} ads` : ''}. Picking closes at ${tf.clock(pickCloseTime(cfg).hhmm)}.`} />
-              <Step n={2} tone="info" icon="megaphone-outline" title="Results are announced"
-                chip={resultAt ? `Results at ${resultAt}` : undefined}
-                text="After picking closes, the day’s lucky number is announced and shown on the Winners page. Check your notifications to see if you won." />
-              <Step n={3} tone="success" icon="people-outline" title="Winners share the prize pool"
-                text={`${r.winner_share_percent}% of the day’s prize pool is shared equally between everyone who picked the lucky number. If nobody picked it, no prize is paid that day.`} />
-              <Step n={4} tone="warning" icon="wallet-outline" title="Winnings go to your wallet"
-                text={`Prizes are credited instantly when the result is announced. Withdraw from ₹${Number(r.min_withdrawal).toFixed(0)} to your UPI ID — paid within ${cfg?.support.payout_sla_hours} hours, with a payment proof you can view.`} />
-              <Step n={5} tone="danger" icon="lock-closed-outline" title="One result, published once" last
-                text="Each day’s result can only be published and paid once, and every result is listed below for anyone to check." />
+              <Step n={1} tone="primary" icon="time-outline" title={t('fair.s1Title', { time: tf.clock(pickCloseTime(cfg).hhmm) })}
+                text={t(r.ads_for_daily_pick ? 'fair.s1TextAds' : 'fair.s1Text', { from: r.number_range[0], to: r.number_range[1], ads: r.ads_for_daily_pick, time: tf.clock(pickCloseTime(cfg).hhmm) })} />
+              <Step n={2} tone="info" icon="megaphone-outline" title={t('fair.s2Title')}
+                chip={resultAt ? t('fair.resultsAt', { time: resultAt }) : undefined}
+                text={t('fair.s2Text')} />
+              <Step n={3} tone="success" icon="people-outline" title={t('fair.s3Title')}
+                text={t('fair.s3Text', { pct: r.winner_share_percent })} />
+              <Step n={4} tone="warning" icon="wallet-outline" title={t('fair.s4Title')}
+                text={t('fair.s4Text', { min: Number(r.min_withdrawal).toFixed(0), hours: cfg?.support.payout_sla_hours ?? 24 })} />
+              <Step n={5} tone="danger" icon="lock-closed-outline" title={t('fair.s5Title')} last
+                text={t('fair.s5Text')} />
             </GlassCard>
           )}
 
-          <Text style={styles.section}>Result history</Text>
+          <Text style={styles.section}>{t('fair.history')}</Text>
           <GlassCard padded={false}>
             {history === null ? (
               <View style={{ padding: 24 }}><ActivityIndicator color="#5E72E4" /></View>
             ) : history.length === 0 ? (
-              <Text style={styles.empty}>No results yet.</Text>
+              <Text style={styles.empty}>{t('fair.noResults')}</Text>
             ) : (
               history.map((h, i) => (
                 <View key={h.date} style={[styles.row, i < history.length - 1 && styles.divider]}>
                   <View style={styles.ball}><Text style={styles.ballText}>{h.winning_number}</Text></View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.date}>{new Date(h.date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
-                    <Text style={styles.meta}>Pool {inr(h.prize_pool)} · {h.winners} winner{h.winners === 1 ? '' : 's'}</Text>
+                    <Text style={styles.date}>{new Date(h.date).toLocaleDateString(localeOf(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+                    <Text style={styles.meta}>{t('fair.poolWinners', { pool: inr(h.prize_pool), n: h.winners })}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.paid}>{inr(h.paid)}</Text>
-                    <Text style={styles.meta}>paid</Text>
+                    <Text style={styles.meta}>{t('fair.paid')}</Text>
                   </View>
                 </View>
               ))
             )}
           </GlassCard>
 
-          <Text style={styles.section}>Play responsibly</Text>
+          <Text style={styles.section}>{t('fair.responsibly')}</Text>
           <GlassCard>
-            <Text style={styles.p}>Roz Pick is for fun. Play only with time you can spare, take breaks, and never borrow to play. You must be 18 or older.</Text>
-            <Text style={[styles.p, { marginTop: 8 }]}>Need a break? Turn on App lock or delete your account anytime from Settings.</Text>
+            <Text style={styles.p}>{t('fair.resp1')}</Text>
+            <Text style={[styles.p, { marginTop: 8 }]}>{t('fair.resp2')}</Text>
           </GlassCard>
         </View>
       </ScrollView>

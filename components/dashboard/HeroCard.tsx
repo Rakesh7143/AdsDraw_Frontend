@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import Avatar from '@/components/ui/Avatar';
 
+import { type TKey, useT } from '@/i18n';
 type Props = {
   name: string;
   photo: string | null;
@@ -23,9 +24,9 @@ type Props = {
   onInvite: () => void;
 };
 
-function greeting() {
+function greeting(t: (k: TKey) => string) {
   const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return h < 12 ? t('hero.morning') : h < 17 ? t('hero.afternoon') : t('hero.evening');
 }
 
 /** Counts up to `value` once (premium "ticker" effect). */
@@ -42,6 +43,7 @@ function useCountUp(value: number, duration = 900) {
 }
 
 export default function HeroCard(p: Props) {
+  const { t } = useT();
   const [hidden, setHidden] = useState(false);
   const shown = useCountUp(p.balance);
 
@@ -67,49 +69,49 @@ export default function HeroCard(p: Props) {
 
         {/* top row */}
         <View style={styles.top}>
-          <Pressable onPress={p.onProfile} accessibilityLabel="Open profile">
+          <Pressable onPress={p.onProfile} accessibilityLabel={t('hero.openProfile')}>
             <Avatar uri={p.photo} name={p.name} size={46} />
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.date}>{p.dateLabel}</Text>
-            <Text style={styles.hello} numberOfLines={1}>{greeting()}, {p.name || 'there'}</Text>
+            <Text style={styles.hello} numberOfLines={1}>{greeting(t)}, {p.name || t('hero.there')}</Text>
           </View>
           <View style={[styles.status, p.entered ? styles.statusOn : styles.statusOff]}>
             <View style={[styles.dot, { backgroundColor: p.entered ? '#2DCE89' : '#FBB140' }]} />
-            <Text style={styles.statusText}>{p.entered ? 'Entered' : 'Not entered'}</Text>
+            <Text style={styles.statusText}>{p.entered ? t('hero.entered') : t('hero.notEntered')}</Text>
           </View>
         </View>
 
         {/* balance */}
         <View style={styles.balanceRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>WALLET BALANCE</Text>
+            <Text style={styles.label}>{t('hero.walletBalance')}</Text>
             <Text style={styles.balance} numberOfLines={1} adjustsFontSizeToFit>
               {hidden ? '₹ • • • •' : `₹${shown.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </Text>
             <Text style={styles.earned}>
-              <Ionicons name="trending-up" size={12} color="#5BE3A8" /> Lifetime earned ₹{p.earned.toLocaleString('en-IN')}
+              <Ionicons name="trending-up" size={12} color="#5BE3A8" /> {t('hero.lifetime', { amount: p.earned.toLocaleString('en-IN') })}
             </Text>
           </View>
-          <Pressable onPress={() => setHidden((h) => !h)} hitSlop={10} style={styles.eye} accessibilityLabel={hidden ? 'Show balance' : 'Hide balance'}>
+          <Pressable onPress={() => setHidden((h) => !h)} hitSlop={10} style={styles.eye} accessibilityLabel={hidden ? t('hero.showBalance') : t('hero.hideBalance')}>
             <Feather name={hidden ? 'eye-off' : 'eye'} size={17} color="rgba(255,255,255,0.8)" />
           </Pressable>
         </View>
 
         {/* mini stats */}
         <View style={styles.stats}>
-          <Stat icon={<Ionicons name="flame" size={15} color="#FB6340" />} value={p.streak} label="Day streak" />
+          <Stat icon={<Ionicons name="flame" size={15} color="#FB6340" />} value={p.streak} label={t('hero.dayStreak')} />
           <View style={styles.sep} />
-          <Stat icon={<MaterialCommunityIcons name="trophy" size={15} color="#FFD600" />} value={p.wins} label="Wins" />
+          <Stat icon={<MaterialCommunityIcons name="trophy" size={15} color="#FFD600" />} value={p.wins} label={t('profile.wins')} />
           <View style={styles.sep} />
-          <Stat icon={<Ionicons name="people" size={15} color="#11CDEF" />} value={p.friends} label="Friends" />
+          <Stat icon={<Ionicons name="people" size={15} color="#11CDEF" />} value={p.friends} label={t('profile.friends')} />
         </View>
 
         {/* quick actions */}
         <View style={styles.actions}>
-          <Action icon="arrow-up-right" label="Withdraw" onPress={p.onWithdraw} />
-          <Action icon="target" label="Pick" onPress={p.onPick} primary />
-          <Action icon="user-plus" label="Invite" onPress={p.onInvite} />
+          <Action icon="arrow-up-right" label={t('dash.withdraw')} onPress={p.onWithdraw} />
+          <Action icon="target" label={t('tabs.pick')} onPress={p.onPick} primary />
+          <Action icon="user-plus" label={t('profile.invite')} onPress={p.onInvite} />
         </View>
       </LinearGradient>
     </View>

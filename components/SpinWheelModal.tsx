@@ -30,6 +30,7 @@ import { Brand } from '@/constants/brand';
 import ApiService from '../utils/api';
 import { useAutoAdBlock } from '@/utils/autoInterstitial';
 
+import { translate as tr, useT } from '@/i18n';
 const LOGO = require('@/assets/images/logo.png');
 
 const SEGMENT_COUNT = 6;
@@ -170,6 +171,7 @@ function Bulbs({ size, ring, fast }: { size: number; ring: number; fast: boolean
 }
 
 export default function SpinWheelModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { t } = useT();
   const { width, height } = useWindowDimensions();
   const WHEEL = Math.min(width * 0.78, 320);
   const RING = Math.round(WHEEL * 0.075); // gold rim thickness
@@ -236,7 +238,7 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
       const res = await ApiService.post(`/api/spin/`, {});
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || 'Something went wrong');
+        setErrorMessage(data.error || tr('spin.wrong'));
         setSpinning(false);
         return;
       }
@@ -272,7 +274,7 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
         }
       });
     } catch (err: any) {
-      setErrorMessage(err?.message === 'SESSION_EXPIRED' ? 'Session expired. Please login again.' : 'Network error – please try again.');
+      setErrorMessage(err?.message === 'SESSION_EXPIRED' ? tr('spin.expired') : tr('spin.network'));
       setSpinning(false);
     }
   };
@@ -305,19 +307,19 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
           />
 
           {!spinning && (
-            <Pressable onPress={handleClose} style={styles.closeX} hitSlop={10} accessibilityLabel="Close">
+            <Pressable onPress={handleClose} style={styles.closeX} hitSlop={10} accessibilityLabel={t('common.close')}>
               <Feather name="x" size={18} color={Brand.textSecondary} />
             </Pressable>
           )}
 
           {/* Header */}
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>DAILY BONUS</Text>
+            <Text style={styles.badgeText}>{t('spin.daily')}</Text>
           </View>
           <Text style={styles.title}>
-            Spin & <Text style={{ color: '#FFD86B' }}>Win</Text>
+            {t('spin.titleA')}<Text style={{ color: '#FFD86B' }}>{t('spin.titleB')}</Text>
           </Text>
-          <Text style={styles.subtitle}>One free spin every day · win extra picks</Text>
+          <Text style={styles.subtitle}>{t('spin.sub')}</Text>
 
           {/* Wheel */}
           <View style={{ width: WHEEL, height: WHEEL + 18, alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>
@@ -437,8 +439,8 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
           {/* Prize legend */}
           {!result && !errorMessage && (
             <View style={styles.legend}>
-              <LegendChip color="#2DCE89" label="+1 Extra Pick" />
-              <LegendChip color="#A78BFA" label="+2 Extra Picks" />
+              <LegendChip color="#2DCE89" label={t('spin.one')} />
+              <LegendChip color="#A78BFA" label={t('spin.two')} />
             </View>
           )}
 
@@ -451,7 +453,7 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
                 style={({ pressed }) => [styles.spinShadow, { opacity: spinning ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
               >
                 <LinearGradient colors={['#FFE08A', '#F5A524', '#D97706']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.spinBtn}>
-                  <Text style={styles.spinText}>{spinning ? 'Good luck…' : 'SPIN NOW'}</Text>
+                  <Text style={styles.spinText}>{spinning ? t('spin.luck') : t('spin.now')}</Text>
                 </LinearGradient>
               </Pressable>
             )}
@@ -466,7 +468,7 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
                   </View>
                 </LinearGradient>
                 <Pressable onPress={handleClose} style={styles.doneBtn}>
-                  <Text style={styles.doneText}>{reward === 'none' ? 'Try again tomorrow' : 'Awesome!'}</Text>
+                  <Text style={styles.doneText}>{reward === 'none' ? t('spin.tomorrow') : t('spin.awesome')}</Text>
                 </Pressable>
               </Animated.View>
             )}
@@ -476,12 +478,12 @@ export default function SpinWheelModal({ visible, onClose }: { visible: boolean;
                 <View style={styles.errorCard}>
                   <Text style={styles.resultEmoji}>⏳</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.errorTitle}>Come back later</Text>
+                    <Text style={styles.errorTitle}>{t('spin.later')}</Text>
                     <Text style={styles.errorText}>{errorMessage}</Text>
                   </View>
                 </View>
                 <Pressable onPress={handleClose} style={styles.doneBtn}>
-                  <Text style={styles.doneText}>Close</Text>
+                  <Text style={styles.doneText}>{t('common.close')}</Text>
                 </Pressable>
               </View>
             )}
