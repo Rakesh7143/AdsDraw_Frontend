@@ -103,7 +103,7 @@ export default function DashboardScreen() {
     const [profilePic, setProfilePic] = useState<string | null>(null);
     const [isAdmin, setIsAdmin] = useState(false);
     const [broadcast, setBroadcast] = useState('');
-    const [resultTime, setResultTime] = useState('17:05'); // HH:MM auto-draw time from admin settings
+    const [resultTime, setResultTime] = useState('17:05'); // HH:MM result time from the server
     const [closeAt, setCloseAt] = useState({ h: 17, m: 0, hhmm: '17:00' }); // result time (picking closes), admin setting
     const tf = useTimeFormat();
     const [now, setNow] = useState(new Date());
@@ -119,7 +119,7 @@ export default function DashboardScreen() {
     useEffect(() => {
         getAppConfig(true).then((c) => {
             setBroadcast(c?.broadcast || '');
-            if (c?.rules?.auto_draw_time) setResultTime(c.rules.auto_draw_time);
+            if (c?.rules?.result_time) setResultTime(c.rules.result_time);
             if (c) setCloseAt(pickCloseTime(c));
         });
     }, []);

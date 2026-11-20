@@ -6,6 +6,7 @@ import { Href, router, Stack, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import CoinStatus from '@/components/games/CoinStatus';
 import GameIcon from '@/components/games/GameIcon';
 import AppBackground from '@/components/ui/AppBackground';
 import ScreenHeader from '@/components/ui/ScreenHeader';
@@ -19,7 +20,7 @@ import { resetToLogin } from '@/utils/navigation';
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-IN');
 const KIND_LABEL: Record<CoinEntry['kind'], string> = {
   pickup: 'Bonus coin',
-  goal: 'Goal reward',
+  goal: 'Win reward',
   playtime: 'Play-time bonus',
   convert: 'Converted to wallet',
 };
@@ -96,8 +97,6 @@ export default function GamesHub() {
     ]);
   };
 
-  const minutes = today ? Math.floor(today.seconds_played / 60) : 0;
-
   return (
     <AppBackground>
       {/* No open animation here: on Android the app-wide fade_from_bottom transition can get stuck fully
@@ -135,23 +134,8 @@ export default function GamesHub() {
           ) : null}
         </LinearGradient>
 
-        {/* today */}
-        {today ? (
-          <View style={s.todayRow}>
-            <View style={s.todayCard}>
-              <Text style={s.todayLabel}>Coins today</Text>
-              <Text style={s.todayValue}>{today.earned} / {today.cap}</Text>
-              <Bar value={today.earned / Math.max(1, today.cap)} color={Brand.primary} />
-              <Text style={s.todayFoot}>{today.earned >= today.cap ? 'Daily limit reached' : 'Daily limit from playing'}</Text>
-            </View>
-            <View style={s.todayCard}>
-              <Text style={s.todayLabel}>Play-time bonus</Text>
-              <Text style={s.todayValue}>{today.bonus_claimed ? `+${today.bonus_coins} earned` : `${Math.min(minutes, today.bonus_minutes)} / ${today.bonus_minutes} min`}</Text>
-              <Bar value={today.bonus_claimed ? 1 : minutes / Math.max(1, today.bonus_minutes)} color="#FFD54A" />
-              <Text style={s.todayFoot}>{today.bonus_claimed ? 'Claimed for today' : `+${today.bonus_coins} coins, once a day`}</Text>
-            </View>
-          </View>
-        ) : null}
+        {/* today: status only - the daily limit and today's total are never shown */}
+        {today ? <CoinStatus today={today} /> : null}
 
         {error ? (
           <Pressable onPress={() => { setLoading(true); load(); }} style={s.error}>
@@ -238,9 +222,9 @@ export default function GamesHub() {
         ) : null}
 
         <Text style={s.note}>
-          How coins work: bonus coins (+5 to +50) appear now and then while you play, and each game pays a goal reward
-          when you beat your highest stage (once a day per game). Playing {today?.bonus_minutes ?? 60} minutes in a day adds a
-          one-time bonus. There is a daily coin limit, so coins build up over many days. {fmt(w?.block ?? 1000)} coins = ₹{fmt(w?.rupees_per_block ?? 10)}.
+          How coins work: your first win of the day earns the biggest reward, every win after that earns more coins, and
+          gold coins pop up now and then while you play. Coins for each day are limited, so they build up over many days.
+          {' '}{fmt(w?.block ?? 1000)} coins = ₹{fmt(w?.rupees_per_block ?? 10)}.
         </Text>
       </ScrollView>
     </AppBackground>

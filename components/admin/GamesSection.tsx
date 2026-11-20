@@ -119,7 +119,7 @@ function PlayerSheet({ api, userId, onClose }: { api: AdminApi; userId: number |
         <>
           <View style={s.grid}>
             <StatTile style={s.cell} label="Coins now" value={fmt(d.wallet.coins)} icon="ellipse" colors={['#F5A524', '#F5C451']} foot={`${fmt(d.wallet.to_next)} to next ₹${fmt(d.wallet.rupees_per_block)}`} />
-            <StatTile style={s.cell} label="Coins earned" value={fmt(d.wallet.lifetime_coins)} icon="trending-up" colors={['#2DCE89', '#2DCECC']} foot={`${d.today.earned}/${d.today.cap} today`} />
+            <StatTile style={s.cell} label="Coins earned" value={fmt(d.wallet.lifetime_coins)} icon="trending-up" colors={['#2DCE89', '#2DCECC']} foot={`${d.today.earned}/${d.today.limit} today${d.today.first_win_claimed ? ' · 1st win paid' : ''}`} />
             <StatTile style={s.cell} label="Converted" value={inr(d.rupees_converted)} icon="cash" colors={['#5E72E4', '#825EE4']} foot={`${fmt(d.wallet.converted_coins)} coins`} />
             <StatTile style={s.cell} label="Plays" value={fmt(d.totals.plays)} icon="game-controller" colors={['#11CDEF', '#1171EF']} foot={`${dur(d.totals.seconds)} played`} />
           </View>
@@ -189,7 +189,7 @@ function Overview({ api, onOpen }: { api: AdminApi; onOpen: (id: number) => void
         <Text style={s.big}>{fmt(sm.coins_outstanding)} coins</Text>
         <Text style={s.note}>
           Worth up to {inr(sm.liability_rupees, 2)} if all of it were converted ({fmt(d.rules.coins_per_block)} coins = ₹{fmt(d.rules.rupees_per_block)}).
-          Total time played: {dur(sm.seconds_played)}. Daily limit {d.rules.daily_cap} coins per player, plus {d.rules.playtime_bonus_coins} after {d.rules.playtime_bonus_minutes} minutes of play.
+          Total time played: {dur(sm.seconds_played)}. Hidden daily limit {d.rules.daily_min === d.rules.daily_max ? d.rules.daily_max : `${d.rules.daily_min}–${d.rules.daily_max}`} coins per player: first win {d.rules.first_win_coins}, later wins {d.rules.win_coins[0]}–{d.rules.win_coins[1]}, play-time bonus {d.rules.playtime_bonus_coins} after {d.rules.playtime_bonus_minutes} min (all inside the limit).
         </Text>
       </AdminCard>
 

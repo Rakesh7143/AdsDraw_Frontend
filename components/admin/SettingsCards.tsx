@@ -64,44 +64,45 @@ function NumberPicker({ title, value, unit, presets, min, max, dirty, error, hel
 export function GameCoinsCard(props: CardProps) {
   const { item, val } = useVal(props);
   const { setDraft, changed, errors } = props;
-  if (!item('GAME_DAILY_COIN_CAP')) return null;
+  if (!item('GAME_DAILY_COINS_MAX')) return null;
   const set = (k: string) => (v: any) => setDraft((d) => ({ ...d, [k]: v }));
-  const cap = Number(val('GAME_DAILY_COIN_CAP')) || 0;
-  const bonusMin = Number(val('GAME_PLAYTIME_BONUS_MINUTES')) || 0;
-  const bonus = Number(val('GAME_PLAYTIME_BONUS_COINS')) || 0;
-  const goals = Number(val('GAME_GOAL_REWARDS_PER_DAY')) || 0;
+  const n = (k: string) => Number(val(k)) || 0;
+  const lo = n('GAME_DAILY_COINS_MIN'), hi = n('GAME_DAILY_COINS_MAX');
+  const first = n('GAME_FIRST_WIN_COINS'), winLo = n('GAME_WIN_COINS_MIN'), winHi = n('GAME_WIN_COINS_MAX');
+  const bonusMin = n('GAME_PLAYTIME_BONUS_MINUTES'), bonus = n('GAME_PLAYTIME_BONUS_COINS');
+  const picker = (k: string, title: string, unit: string, presets: number[], help?: string) => (
+    <NumberPicker title={title} value={val(k)} unit={unit} min={item(k)?.min} max={item(k)?.max}
+      presets={presets.map((v) => ({ v, l: v ? String(v) : 'Off' }))}
+      dirty={k in changed} error={errors[k]} help={help} onChange={set(k)} />
+  );
 
   return (
     <AdminCard style={{ marginBottom: 14 }}>
-      <CardHeader icon="game-controller-outline" tone="gold" title="Mini games & coins" subtitle="How many coins users can earn each day" />
+      <CardHeader icon="game-controller-outline" tone="gold" title="Mini games & coins" subtitle="What players can earn from games each day" />
       <LinearGradient colors={['#7A4A00', '#D4A017']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.coinHero}>
         <View style={s.coinIcon}><Ionicons name="logo-bitcoin" size={22} color="#FFFFFF" /></View>
         <View style={{ flex: 1 }}>
-          <Text style={s.coinBig}>{num(cap + bonus)} coins / day max</Text>
-          <Text style={s.coinSub}>{num(cap)} from playing{bonus ? ` + ${num(bonus)} bonus after ${bonusMin} min` : ''}</Text>
+          <Text style={s.coinBig}>{lo === hi ? num(hi) : `${num(lo)}–${num(hi)}`} coins / day max</Text>
+          <Text style={s.coinSub}>
+            1st win {num(first)} · later wins {num(winLo)}–{num(winHi)}{bonus ? ` · +${num(bonus)} after ${bonusMin} min` : ''} · all inside the limit
+          </Text>
         </View>
       </LinearGradient>
-      <NumberPicker title="Daily game coins" value={val('GAME_DAILY_COIN_CAP')} unit="coins" min={item('GAME_DAILY_COIN_CAP')?.min} max={item('GAME_DAILY_COIN_CAP')?.max}
-        presets={[0, 30, 60, 100, 150, 200, 300].map((v) => ({ v, l: v ? String(v) : 'Off' }))}
-        dirty={'GAME_DAILY_COIN_CAP' in changed} error={errors.GAME_DAILY_COIN_CAP}
-        help="Most coins one user can earn from gameplay per day. 0 stops gameplay coins." onChange={set('GAME_DAILY_COIN_CAP')} />
+
+      {picker('GAME_DAILY_COINS_MIN', 'Daily limit: lowest', 'coins', [0, 60, 80, 100], 'Each player gets a hidden limit between lowest and highest every day. Players never see it.')}
+      {picker('GAME_DAILY_COINS_MAX', 'Daily limit: highest', 'coins', [0, 80, 100, 150], 'Wins, bonus coins and the play-time bonus all count toward it. 0 stops game coins.')}
       <View style={s.divider} />
-      <NumberPicker title="Play-time bonus" value={val('GAME_PLAYTIME_BONUS_COINS')} unit="coins" min={item('GAME_PLAYTIME_BONUS_COINS')?.min} max={item('GAME_PLAYTIME_BONUS_COINS')?.max}
-        presets={[0, 20, 50, 100].map((v) => ({ v, l: v ? String(v) : 'Off' }))}
-        dirty={'GAME_PLAYTIME_BONUS_COINS' in changed} error={errors.GAME_PLAYTIME_BONUS_COINS}
-        help="Once a day, on top of the daily coins." onChange={set('GAME_PLAYTIME_BONUS_COINS')} />
+      {picker('GAME_FIRST_WIN_COINS', 'First win of the day', 'coins', [0, 20, 30, 40], 'Paid once a day for the first win in any game. 40 is the most.')}
+      {picker('GAME_WIN_COINS_MIN', 'Later wins: fewest', 'coins', [1, 5, 10], 'Each later win pays a random amount between fewest and most.')}
+      {picker('GAME_WIN_COINS_MAX', 'Later wins: most', 'coins', [10, 20, 30, 40])}
+      <View style={s.divider} />
+      {picker('GAME_PLAYTIME_BONUS_COINS', 'Play-time bonus', 'coins', [0, 5, 10, 20], 'Once a day after the time below. Counts toward the daily limit.')}
       <NumberPicker title="…after playing" value={val('GAME_PLAYTIME_BONUS_MINUTES')} unit="min" min={item('GAME_PLAYTIME_BONUS_MINUTES')?.min} max={item('GAME_PLAYTIME_BONUS_MINUTES')?.max}
         presets={[15, 30, 45, 60, 90, 120].map((v) => ({ v, l: `${v} min` }))}
         dirty={'GAME_PLAYTIME_BONUS_MINUTES' in changed} error={errors.GAME_PLAYTIME_BONUS_MINUTES} onChange={set('GAME_PLAYTIME_BONUS_MINUTES')} />
-      <View style={s.divider} />
-      <NumberPicker title="Big goal rewards per game" value={val('GAME_GOAL_REWARDS_PER_DAY')} unit="a day" min={0} max={20}
-        big={goals ? `${goals} a day` : 'Off'}
-        presets={[0, 1, 2, 3].map((v) => ({ v, l: v ? String(v) : 'Off' }))}
-        dirty={'GAME_GOAL_REWARDS_PER_DAY' in changed} error={errors.GAME_GOAL_REWARDS_PER_DAY}
-        help="How often per day each game pays its big “goal” reward (still within the daily coins)." onChange={set('GAME_GOAL_REWARDS_PER_DAY')} />
       <View style={s.note}>
         <Ionicons name="information-circle" size={17} color={A.indigo} />
-        <Text style={s.noteText}>Applies to the next play. Coins already earned today are kept. The coin-to-cash rate is not changed here.</Text>
+        <Text style={s.noteText}>Applies to the next play. Coins already earned today are kept. Pickup coins in games are always small (2–10). The coin-to-cash rate is not changed here.</Text>
       </View>
     </AdminCard>
   );

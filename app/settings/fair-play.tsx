@@ -30,7 +30,7 @@ export default function FairPlayScreen() {
 
   const r = cfg?.rules;
   const tf = useTimeFormat();
-  const timeLabel = (hhmm: string) => tf.clock(hhmm);
+  const resultAt = r?.result_time ? tf.clock(r.result_time) : '';
 
   return (
     <AppBackground>
@@ -43,10 +43,9 @@ export default function FairPlayScreen() {
             <GlassCard>
               <Step n={1} tone="primary" icon="time-outline" title={`Pick a number before ${tf.clock(pickCloseTime(cfg).hhmm)}`}
                 text={`Choose one number from ${r.number_range[0]} to ${r.number_range[1]} each day${r.ads_for_daily_pick ? ` after watching ${r.ads_for_daily_pick} ads` : ''}. Picking closes at ${tf.clock(pickCloseTime(cfg).hhmm)}.`} />
-              <Step n={2} tone="info" icon="shuffle-outline" title="The lucky number is chosen"
-                text={r.auto_draw
-                  ? `The admin sets the day’s lucky number, or — if none is set — at ${timeLabel(r.auto_draw_time)} the system draws one at random from ${r.number_range[0]}–${r.number_range[1]}. Every number has the same chance; what players picked is never used to choose it.`
-                  : 'The admin sets and announces the day’s lucky number after picking closes.'} />
+              <Step n={2} tone="info" icon="megaphone-outline" title="Results are announced"
+                chip={resultAt ? `Results at ${resultAt}` : undefined}
+                text="After picking closes, the day’s lucky number is announced and shown on the Winners page. Check your notifications to see if you won." />
               <Step n={3} tone="success" icon="people-outline" title="Winners share the prize pool"
                 text={`${r.winner_share_percent}% of the day’s prize pool is shared equally between everyone who picked the lucky number. If nobody picked it, no prize is paid that day.`} />
               <Step n={4} tone="warning" icon="wallet-outline" title="Winnings go to your wallet"
@@ -68,7 +67,7 @@ export default function FairPlayScreen() {
                   <View style={styles.ball}><Text style={styles.ballText}>{h.winning_number}</Text></View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.date}>{new Date(h.date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
-                    <Text style={styles.meta}>{h.method} · {h.winners} winner{h.winners === 1 ? '' : 's'}</Text>
+                    <Text style={styles.meta}>Pool {inr(h.prize_pool)} · {h.winners} winner{h.winners === 1 ? '' : 's'}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.paid}>{inr(h.paid)}</Text>
@@ -90,7 +89,7 @@ export default function FairPlayScreen() {
   );
 }
 
-function Step({ n, tone, icon, title, text, last }: { n: number; tone: IconTone; icon: string; title: string; text: string; last?: boolean }) {
+function Step({ n, tone, icon, title, text, chip, last }: { n: number; tone: IconTone; icon: string; title: string; text: string; chip?: string; last?: boolean }) {
   return (
     <View style={styles.step}>
       <View style={{ alignItems: 'center' }}>
@@ -102,6 +101,12 @@ function Step({ n, tone, icon, title, text, last }: { n: number; tone: IconTone;
       <View style={{ flex: 1, paddingBottom: last ? 0 : 16 }}>
         <Text style={styles.stepNum}>STEP {n}</Text>
         <Text style={styles.stepTitle}>{title}</Text>
+        {chip ? (
+          <View style={[styles.chip, { backgroundColor: IconShape[tone].bg }]}>
+            <Ionicons name="time-outline" size={13} color={IconShape[tone].fg} />
+            <Text style={[styles.chipText, { color: IconShape[tone].fg }]}>{chip}</Text>
+          </View>
+        ) : null}
         <Text style={styles.stepText}>{text}</Text>
       </View>
     </View>
@@ -116,6 +121,8 @@ const styles = StyleSheet.create({
   stepNum: { color: Card.muted, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
   stepTitle: { color: Card.title, fontSize: 15, fontWeight: '800', marginTop: 1 },
   stepText: { color: Card.text, fontSize: 13.5, lineHeight: 19, marginTop: 3 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginTop: 6 },
+  chipText: { fontSize: 12, fontWeight: '800' },
   section: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', marginTop: 22, marginBottom: 8, marginLeft: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   divider: { borderBottomWidth: 1, borderBottomColor: Card.divider },

@@ -1,6 +1,7 @@
 // Public app configuration (maintenance, min version, support, fair-play rules).
 import * as Application from 'expo-application';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { BASE_URL } from '@/constants/config';
 
@@ -21,8 +22,8 @@ export type AppConfig = {
     /** "HH:MM" result time: picking closes and results can be published (newer servers) */
     pick_close_time?: string;
     number_range: [number, number];
-    auto_draw: boolean;
-    auto_draw_time: string;
+    /** "HH:MM" when results are announced */
+    result_time?: string;
     winner_share_percent: number;
     min_withdrawal: string;
     ads_for_daily_pick: number;
@@ -63,14 +64,17 @@ export const appVersion = Application.nativeApplicationVersion || '0.0.0';
 /** Version to SHOW users: the admin's name if set, else the installed version. */
 export const displayVersion = (c: AppConfig | null | undefined) => (c?.app_version || '').trim() || appVersion;
 
-/** Display version that updates when the admin changes it (uses the cached config, refreshed every minute). */
+/** Display version that follows the admin setting. Re-checked every time the screen comes into
+ *  view (tabs like Settings stay mounted), using the cached config (at most 1 minute old). */
 export function useAppVersion() {
   const [v, setV] = useState(() => displayVersion(cached?.data));
-  useEffect(() => {
-    let alive = true;
-    getAppConfig().then((c) => { if (alive) setV(displayVersion(c)); });
-    return () => { alive = false; };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      getAppConfig().then((c) => { if (alive) setV(displayVersion(c)); });
+      return () => { alive = false; };
+    }, []),
+  );
   return v;
 }
 

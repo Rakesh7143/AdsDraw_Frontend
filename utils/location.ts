@@ -4,6 +4,7 @@
 //   names from the phone's reverse geocoder are sent to /api/auth/location/.
 // - Refreshes at most every 12 hours. Never throws: location must not break the app.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { requireOptionalNativeModule } from 'expo';
 import { Alert, Linking } from 'react-native';
 
 import ApiService from './api';
@@ -13,13 +14,23 @@ const SENT_AT_KEY = 'pref:location_sent_at';
 const REFRESH_MS = 12 * 60 * 60 * 1000;
 
 // expo-location is a native module: an app build without it must still run (no location).
+// Check the native side first. Requiring the JS package in a build that lacks it makes Metro log
+// "Cannot find native module 'ExpoLocation'" even though we catch it. Fix: rebuild the dev client.
+let loaded: typeof import('expo-location') | null | undefined;
 function loadModule(): typeof import('expo-location') | null {
+  if (loaded !== undefined) return loaded;
+  loaded = null;
+  if (!requireOptionalNativeModule('ExpoLocation')) {
+    if (__DEV__) console.warn('[location] Not in this build: run `npm run phone:build` to include expo-location.');
+    return loaded;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-location');
+    loaded = require('expo-location');
   } catch {
-    return null;
+    loaded = null;
   }
+  return loaded ?? null;
 }
 
 export type LocationStatus = 'granted' | 'denied' | 'undetermined' | 'unavailable';

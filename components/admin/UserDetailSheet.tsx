@@ -3,7 +3,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ActivityFeed from './ActivityFeed';
@@ -392,6 +392,10 @@ function LocationCard({ loc }: { loc: any }) {
           <Text style={styles.locAgo}>{timeAgo(s.updated_at)}</Text>
         </View>
       ))}
+      {loc.ip ? (
+        // DB-IP Lite licence (CC BY 4.0) asks for this credit wherever its data is shown
+        <Text style={styles.locCredit} onPress={() => Linking.openURL('https://db-ip.com')}>IP Geolocation by DB-IP</Text>
+      ) : null}
     </AdminCard>
   );
 }
@@ -424,6 +428,7 @@ const styles = StyleSheet.create({
   locWarn: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginHorizontal: 14, marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: 'rgba(251,99,64,0.1)' },
   locWarnText: { flex: 1, color: '#C2410C', fontSize: 12, fontWeight: '700', lineHeight: 16 },
   locAgo: { color: A.muted, fontSize: 11.5, fontWeight: '700' },
+  locCredit: { color: A.muted, fontSize: 10.5, textAlign: 'right', paddingHorizontal: 14, paddingBottom: 10 },
   blockedNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: 'rgba(245,54,92,0.08)', borderWidth: 1, borderColor: 'rgba(245,54,92,0.2)' },
   blockedText: { flex: 1, color: '#B42340', fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
   hero: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 20, overflow: 'hidden' },

@@ -320,10 +320,11 @@
     if (c.total > 0) {
       bump('coinStat'); RZ.sfx('coin');
       if (c.pickup) parts.push(c.pickup + ' bonus');
-      if (c.goal) parts.push(c.goal + ' goal');
+      if (c.goal) parts.push(c.goal + ' win');
       if (c.bonus) parts.push(c.bonus + ' play time');
-      el.textContent = '+' + c.total + ' coins' + (parts.length > 1 ? '  (' + parts.join(' + ') + ')' : '');
-    } else el.textContent = r.daily_cap_reached ? 'Daily coin limit reached. Come back tomorrow!' : 'No coins this time. Keep playing!';
+      el.textContent = (r.first_win ? 'First win of the day!  ' : '') + '+' + c.total + ' coins' + (parts.length > 1 ? '  (' + parts.join(' + ') + ')' : '');
+      if (r.first_win) { confetti(50); RZ.sfx('good'); }
+    } else el.textContent = r.daily_cap_reached ? 'Today’s coins are collected. More tomorrow!' : 'No coins this time. Win to earn coins!';
     if (r.new_best) { $('ovTag').textContent = 'New best score!'; $('ovBig').className = 'best'; bump('bestStat'); confetti(30); RZ.sfx('good'); }
     if (r.stage && r.stage > RZ.stage) el.textContent += '\nStage ' + r.stage + ' unlocked';
   };

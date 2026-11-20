@@ -1,11 +1,12 @@
 // app/settings/index.tsx — user settings hub
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isAppLockEnabled, setAppLock } from '@/components/AppLockGate';
 import AppBackground from '@/components/ui/AppBackground';
+import { SUPPORT_EMAIL } from '@/constants/config';
 import { TAB_BAR_SPACE } from '@/components/UserTabBar';
 import GradientButton from '@/components/ui/GradientButton';
 import ScreenHeader from '@/components/ui/ScreenHeader';
@@ -98,7 +99,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const support = cfg?.support?.email || 'support@adsdraw.in';
+  const support = cfg?.support?.email || SUPPORT_EMAIL;
 
   const resetSettings = async () => {
     const changed = await changedPreferences();
@@ -123,6 +124,9 @@ export default function SettingsScreen() {
 
   return (
     <AppBackground>
+      {/* No open animation: on Android the app-wide fade_from_bottom transition can get stuck fully
+          transparent while this screen mounts, leaving only the blue window background (same as Games). */}
+      <Stack.Screen options={{ animation: 'none' }} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
         <ScreenHeader title="Settings" subtitle="Security, privacy & help" />
         <View style={styles.body}>
@@ -145,7 +149,7 @@ export default function SettingsScreen() {
           </SettingsSection>
 
           <SettingsSection title="Fair play">
-            <SettingsRow icon="shield-checkmark-outline" tone="primary" label="How results work" hint="Draw time, how the number is chosen, prize split" onPress={() => router.push('/settings/fair-play')} badge="Verified" last />
+            <SettingsRow icon="shield-checkmark-outline" tone="primary" label="How results work" hint="Result time, prize split, past results" onPress={() => router.push('/settings/fair-play')} badge="Verified" last />
           </SettingsSection>
 
           <SettingsSection title="Privacy & data">

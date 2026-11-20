@@ -12,6 +12,7 @@ import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, ScrollView,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import CoinStatus from '@/components/games/CoinStatus';
 import GameIcon from '@/components/games/GameIcon';
 import AppBackground from '@/components/ui/AppBackground';
 import ScreenHeader from '@/components/ui/ScreenHeader';
@@ -19,7 +20,7 @@ import { Brand } from '@/constants/brand';
 import { gameMeta } from '@/constants/games';
 import { buildGameHtml, hasGame, scriptJson, type GameConfig } from '@/games/html';
 import { useAutoAdBlock } from '@/utils/autoInterstitial';
-import { GamesApi, type GameStats } from '@/utils/gamesApi';
+import { GamesApi, type GameStats, type TodayStats } from '@/utils/gamesApi';
 import { friendlyError } from '@/utils/friendlyError';
 import { resetToLogin } from '@/utils/navigation';
 
@@ -37,6 +38,7 @@ export default function GameScreen() {
   const insets = useSafeAreaInsets();
 
   const [stats, setStats] = useState<GameStats | null>(null);
+  const [today, setToday] = useState<TodayStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [sound, setSound] = useState(true);
@@ -57,6 +59,7 @@ export default function GameScreen() {
     try {
       const home = await GamesApi.home();
       setStats(home.games.find((g) => g.slug === slug) || null);
+      setToday(home.today);
     } catch (e: any) {
       if (e?.message === 'SESSION_EXPIRED') resetToLogin();
     } finally {
@@ -253,7 +256,6 @@ export default function GameScreen() {
   }
 
   const stage = stats?.stage || 1;
-  const bigReward = !!stats && stats.goal_reward_left_today > 0 && stage >= stats.best_stage;
 
   return (
     <AppBackground>
@@ -277,16 +279,12 @@ export default function GameScreen() {
             <MaterialCommunityIcons name="flag-checkered" size={20} color="#FFD54A" />
             <View style={{ flex: 1 }}>
               <Text style={s.goalTitle}>Goal: {stats.goal}</Text>
-              <Text style={s.goalSub}>
-                {bigReward
-                  ? `Reward today: ${stats.goal_coins[0]} to ${stats.goal_coins[1]} coins for clearing stage ${stage}`
-                  : stats.goal_reward_left_today > 0
-                    ? `Beat your highest stage (${stats.best_stage}) for the full reward. Replays pay 1 to 3 coins.`
-                    : 'Today’s goal reward is claimed. More wins pay 1 to 3 coins.'}
-              </Text>
+              <Text style={s.goalSub}>Clear stage {stage} to win this game and move up a stage.</Text>
             </View>
           </View>
         ) : null}
+
+        {today ? <CoinStatus today={today} compact /> : null}
 
         {meta.maps ? (
           <>

@@ -231,7 +231,6 @@ export default function WinnersScreen() {
                     <Text style={styles.prizeLabel}>Paid to players</Text>
                   </View>
                 </View>
-                {data.method ? <Text style={styles.methodText}>{data.method}</Text> : null}
               </LinearGradient>
             </View>
 

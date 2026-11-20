@@ -7,8 +7,6 @@ export type GameStats = {
   slug: string;
   name: string;
   goal: string;
-  goal_coins: [number, number];
-  goal_reward_left_today: number;
   maps: string[];
   best_score: number;
   last_score: number;
@@ -30,25 +28,28 @@ export type CoinWallet = {
   convertible_rupees: number;
 };
 
+/** Today, as the player may see it: the server never sends the daily limit or today's total. */
 export type TodayStats = {
-  earned: number;
-  cap: number;
+  /** coins can still be earned today */
+  coins_open: boolean;
+  /** today's first-win bonus is still waiting */
+  first_win_open: boolean;
   seconds_played: number;
-  bonus_minutes: number;
-  bonus_coins: number;
-  bonus_claimed: boolean;
 };
 
 export type CoinEntry = { amount: number; kind: 'pickup' | 'goal' | 'playtime' | 'convert'; game: string; note: string; at: string };
 
 export type GamesHome = { games: GameStats[]; wallet: CoinWallet; today: TodayStats; recent: CoinEntry[] };
 
-export type GameStart = { session: string; stage: number; best_score: number; plan: CoinToken[]; goal: string; goal_coins: [number, number] };
+export type GameStart = { session: string; stage: number; best_score: number; plan: CoinToken[]; goal: string; today: TodayStats };
 
 export type PlayReport = { score: number; duration: number; goal_met: boolean; collected: number[] };
 
 export type GameResult = {
   coins: { pickup: number; goal: number; bonus: number; total: number };
+  /** this play paid today's first-win bonus */
+  first_win: boolean;
+  /** no more coins today (yes/no only) */
   daily_cap_reached: boolean;
   score: number;
   best_score: number;
