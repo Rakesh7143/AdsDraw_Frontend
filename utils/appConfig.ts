@@ -11,7 +11,7 @@ export type AppConfig = {
   app_version?: string;
   broadcast: string;
   support: { email: string; hours: string; payout_sla_hours: number };
-  company: { name: string; address: string; gstin: string };
+  company: { name: string; address: string; gstin: string; grievance_officer?: string };
   /** Timed interstitial ("auto ads") settings from the admin console. Missing on older servers. */
   ads?: { auto_enabled: boolean; interval_minutes: number; max_per_day: number; open_delay_seconds: number };
   rules: {

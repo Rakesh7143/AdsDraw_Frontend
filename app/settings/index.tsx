@@ -20,11 +20,15 @@ import { TimeFormat, useTimeFormat } from '@/utils/timeFormat';
 import { changedPreferences, resetUserPreferences } from '@/utils/userPrefs';
 import { IconShape } from '@/constants/brand';
 import { friendlyError } from '@/utils/friendlyError';
+import { enableLocationFromSettings, locationStatus, LocationStatus } from '@/utils/location';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [lockOn, setLockOn] = useState(false);
+  // Optional emails (wins, bonuses, "you can withdraw"); null until the profile loads
+  const [emailOn, setEmailOn] = useState<boolean | null>(null);
+  const [locStatus, setLocStatus] = useState<LocationStatus | null>(null);
   const [busy, setBusy] = useState<'' | 'export' | 'logoutall'>('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const version = useAppVersion();
@@ -32,7 +36,23 @@ export default function SettingsScreen() {
   useEffect(() => {
     getAppConfig().then(setCfg);
     isAppLockEnabled().then(setLockOn);
+    locationStatus().then(setLocStatus);
+    ApiService.get('/api/auth/profile/')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setEmailOn(d?.user?.email_updates ?? true))
+      .catch(() => setEmailOn(true));
   }, []);
+
+  const toggleEmail = async (v: boolean) => {
+    setEmailOn(v); // optimistic; undone below if the server says no
+    try {
+      const r = await ApiService.put('/api/auth/profile/', { email_updates: v });
+      if (!r.ok) throw new Error();
+    } catch {
+      setEmailOn(!v);
+      Alert.alert('Email updates', 'Could not save this setting. Check your connection and try again.');
+    }
+  };
 
   const toggleLock = async (v: boolean) => {
     const r = await setAppLock(v);
@@ -113,8 +133,10 @@ export default function SettingsScreen() {
             <SettingsRow icon="log-out-outline" tone="warning" label="Sign out other devices" loading={busy === 'logoutall'} onPress={logoutAll} last />
           </SettingsSection>
 
-          <SettingsSection title="Preferences" footer="Applies to times shown across the app, like picking hours and result time.">
+          <SettingsSection title="Preferences" footer="Time format applies to times across the app. Security and payout emails are always sent.">
             <TimeFormatRow />
+            <SettingsRow icon="mail-outline" tone="info" label="Email updates" hint="Wins, referral bonuses and when you can withdraw"
+              switchValue={emailOn ?? true} onSwitch={emailOn === null ? undefined : toggleEmail} last />
           </SettingsSection>
 
           <SettingsSection title="Wallet & payouts" footer={cfg ? `Withdrawals are paid within ${cfg.support.payout_sla_hours} hours to your UPI ID. Minimum ₹${Number(cfg.rules.min_withdrawal).toFixed(0)}.` : undefined}>
@@ -127,6 +149,12 @@ export default function SettingsScreen() {
           </SettingsSection>
 
           <SettingsSection title="Privacy & data">
+            {locStatus && locStatus !== 'unavailable' ? (
+              <SettingsRow icon="location-outline" tone="success" label="Location"
+                hint={locStatus === 'granted' ? 'On · approximate city for account safety' : 'Off · tap to share your city'}
+                value={locStatus === 'granted' ? 'On' : 'Off'}
+                onPress={async () => setLocStatus(await enableLocationFromSettings())} />
+            ) : null}
             <SettingsRow icon="download-outline" tone="info" label="Download my data" hint="Profile, picks, wins, payouts" loading={busy === 'export'} onPress={exportData} />
             <SettingsRow icon="document-lock-outline" tone="default" label="Privacy Policy" onPress={() => router.push('/profile/privacy-policy')} />
             <SettingsRow icon="trash-outline" label="Delete my account" danger onPress={() => setDeleteOpen(true)} last />
@@ -246,7 +274,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: Card.border, backgroundColor: Card.bgSoft, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: Card.title, marginBottom: 10 },
   error: { color: '#F5365C', fontWeight: '700', marginBottom: 8 },
   btnRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  tfRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13, paddingHorizontal: 15, backgroundColor: Card.bg },
+  tfRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13, paddingHorizontal: 15, backgroundColor: Card.bg, borderBottomWidth: 1, borderBottomColor: Card.divider },
   tfIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   tfLabel: { color: Card.title, fontSize: 15, fontWeight: '700' },
   tfHint: { color: Card.muted, fontSize: 12.5, marginTop: 1, fontVariant: ['tabular-nums'] },

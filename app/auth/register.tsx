@@ -23,6 +23,7 @@ import { getDeviceFingerprint } from "../../utils/deviceFingerprint";
 
 import { BASE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
+import LegalConsent from '@/components/legal/LegalConsent';
 import AppLogo from '@/components/ui/AppLogo';
 import PasswordField, { passwordRules } from '@/components/ui/PasswordField';
 import { Brand } from '@/constants/brand';
@@ -450,6 +451,7 @@ export default function RegisterScreen() {
                 <MaterialCommunityIcons name="google" size={20} color={Theme.textPrimary} />
                 <Text style={styles.googleBtnText}>Continue with Google</Text>
               </TouchableOpacity>
+              <LegalConsent action="signing up or continuing with Google" />
             </>
           )}
 

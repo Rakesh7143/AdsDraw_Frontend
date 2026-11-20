@@ -11,7 +11,8 @@
     "lint": "expo lint",
     "phone": "adb reverse tcp:8000 tcp:8000 && adb reverse tcp:8081 tcp:8081 && expo start --dev-client",
     "phone:build": "adb reverse tcp:8000 tcp:8000 && adb reverse tcp:8081 tcp:8081 && expo run:android --device",
-    "games:build": "node games/build.js"
+    "games:build": "node games/build.js",
+    "sync:legal": "node scripts/sync-legal.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -42,6 +43,7 @@
     "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.12",
     "expo-local-authentication": "~17.0.9",
+    "expo-location": "~19.0.8",
     "expo-router": "~6.0.23",
     "expo-secure-store": "~15.0.8",
     "expo-splash-screen": "~31.0.13",

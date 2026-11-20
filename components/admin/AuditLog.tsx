@@ -1,11 +1,12 @@
-// Admin › Audit log: who did what, when (immutable server-side record).
+// Admin › Audit log: who did what, when. "Clear" removes old (or all) entries; the server
+// then records the clear itself, so there is always a trace of who cleared the log.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { IconShape, IconTone } from '@/constants/brand';
-import { AdminApi } from './Sheet';
-import { A, AdminCard, EmptyState, SearchBar } from './ui';
+import Sheet, { AdminApi } from './Sheet';
+import { A, AdminCard, Btn, EmptyState, SearchBar } from './ui';
 import { useTimeFormat } from '@/utils/timeFormat';
 
 const FILTERS = [
@@ -16,7 +17,13 @@ const FILTERS = [
   { key: 'settings', label: 'Settings' },
   { key: 'system', label: 'System' },
 ];
+const CLEAR_OPTIONS: { days: number | null; label: string; hint: string }[] = [
+  { days: 30, label: 'Older than 30 days', hint: 'Keep the last month' },
+  { days: 90, label: 'Older than 90 days', hint: 'Keep the last 3 months' },
+  { days: null, label: 'Everything', hint: 'Start a fresh log' },
+];
 const LOOK: Record<string, { icon: string; tone: IconTone }> = {
+  audit: { icon: 'trash', tone: 'danger' },
   draw: { icon: 'dice', tone: 'primary' },
   payout: { icon: 'card', tone: 'success' },
   user: { icon: 'person', tone: 'info' },
@@ -32,6 +39,9 @@ export default function AuditLog({ api }: { api: AdminApi }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearDays, setClearDays] = useState<number | null>(30);
+  const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(search.trim()), 350);
@@ -60,9 +70,46 @@ export default function AuditLog({ api }: { api: AdminApi }) {
     }
   };
 
+  const clear = () => {
+    const what = clearDays ? `entries older than ${clearDays} days` : 'every entry';
+    Alert.alert('Clear audit log?', `This permanently deletes ${what}. It can’t be undone. The clear itself will be logged under your name.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear',
+        style: 'destructive',
+        onPress: async () => {
+          setClearing(true);
+          try {
+            const r = await api('/api/admin/audit-log/clear/', {
+              method: 'POST',
+              body: JSON.stringify({ confirm: 'CLEAR', ...(clearDays ? { older_than_days: clearDays } : {}) }),
+            });
+            if (!r.ok) {
+              Alert.alert('Could not clear', r.data?.error || 'Please try again.');
+              return;
+            }
+            setClearOpen(false);
+            Alert.alert('Audit log cleared', r.data.message);
+            load();
+          } catch {
+            Alert.alert('Could not clear', 'Check your connection and try again.');
+          } finally {
+            setClearing(false);
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <>
-      <SearchBar value={search} onChangeText={setSearch} placeholder="Search admin, user or action" />
+      <View style={styles.topRow}>
+        <View style={{ flex: 1 }}><SearchBar value={search} onChangeText={setSearch} placeholder="Search admin, user or action" /></View>
+        <Pressable onPress={() => setClearOpen(true)} style={({ pressed }) => [styles.clearBtn, pressed && { opacity: 0.8 }]} accessibilityLabel="Clear audit log">
+          <Ionicons name="trash-outline" size={18} color={A.red} />
+          <Text style={styles.clearText}>Clear</Text>
+        </Pressable>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {FILTERS.map((f) => (
           <Pressable key={f.key || 'all'} onPress={() => setFilter(f.key)} style={[styles.chip, filter === f.key && styles.chipOn]}>
@@ -104,11 +151,48 @@ export default function AuditLog({ api }: { api: AdminApi }) {
           ) : null}
         </AdminCard>
       )}
+
+      <Sheet visible={clearOpen} onClose={() => setClearOpen(false)} tall={false} title="Clear audit log" subtitle="Choose which entries to delete"
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn title="Cancel" variant="outline" tone="default" onPress={() => setClearOpen(false)} style={{ flex: 1 }} />
+            <Btn title="Clear entries" icon="trash-outline" tone="danger" loading={clearing} onPress={clear} style={{ flex: 2 }} />
+          </View>
+        }>
+        <AdminCard padded={false}>
+          {CLEAR_OPTIONS.map((o, i) => {
+            const on = clearDays === o.days;
+            return (
+              <Pressable key={o.label} onPress={() => setClearDays(o.days)} style={[styles.option, i < CLEAR_OPTIONS.length - 1 && styles.divider]}>
+                <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.optionLabel, !o.days && { color: A.red }]}>{o.label}</Text>
+                  <Text style={styles.meta}>{o.hint}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </AdminCard>
+        <View style={styles.note}>
+          <Ionicons name="information-circle-outline" size={16} color={A.muted} />
+          <Text style={styles.noteText}>A record of this clear (who, when, how many) is kept as the first entry of the new log.</Text>
+        </View>
+      </Sheet>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  clearBtn: { height: 46, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(245,54,92,0.35)' },
+  clearText: { color: A.red, fontSize: 13.5, fontWeight: '800' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15 },
+  optionLabel: { color: A.title, fontSize: 15, fontWeight: '800' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#CED4DA', alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: A.indigo },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: A.indigo },
+  note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 12, paddingHorizontal: 4 },
+  noteText: { flex: 1, color: A.muted, fontSize: 12.5, lineHeight: 18 },
   chips: { gap: 8, paddingVertical: 12 },
   chip: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: A.border },
   chipOn: { backgroundColor: A.indigo, borderColor: A.indigo },

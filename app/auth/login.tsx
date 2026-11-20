@@ -22,6 +22,7 @@ import {
 import { BASE_URL } from '@/constants/config';
 import { deviceHeaders } from '@/utils/device';
 import AppBackground from '@/components/ui/AppBackground';
+import LegalConsent from '@/components/legal/LegalConsent';
 import AppLogo from '@/components/ui/AppLogo';
 import PasswordField from '@/components/ui/PasswordField';
 import { Brand } from '@/constants/brand';
@@ -271,6 +272,7 @@ export default function LoginScreen() {
             <MaterialCommunityIcons name="google" size={20} color={Theme.textPrimary} />
             <Text style={styles.googleBtnText}>Continue with Google</Text>
           </TouchableOpacity>
+          <LegalConsent action="continuing" />
 
           {/* Register Link */}
           <TouchableOpacity

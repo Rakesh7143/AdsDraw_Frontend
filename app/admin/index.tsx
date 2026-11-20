@@ -40,6 +40,7 @@ import PicksExportSheet, { downloadPicksExcel } from '@/components/admin/PicksEx
 import UserDetailSheet from '@/components/admin/UserDetailSheet';
 import ReferralsSection from '@/components/admin/ReferralsSection';
 import UsersSection from '@/components/admin/UsersSection';
+import WalletsSection from '@/components/admin/WalletsSection';
 import {
   A,
   AdminCard,
@@ -162,7 +163,6 @@ export default function AdminConsole() {
   const [pendingCount, setPendingCount] = useState(0);
   const [todayPrize, setTodayPrize] = useState<number | null>(null);
   const [picks, setPicks] = useState<any>(null);
-  const [walletData, setWalletData] = useState<any>({ users: [], total_wallet_amount: 0, total_users: 0 });
   const [luckyHistory, setLuckyHistory] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [prizePool, setPrizePool] = useState('');
@@ -267,11 +267,6 @@ export default function AdminConsole() {
         case 'picks': {
           const r = await api(`/api/admin/all-picks/?date=${pickDate}`);
           if (r.ok) setPicks(r.data);
-          break;
-        }
-        case 'userwallets': {
-          const r = await api(`/api/admin/users-wallets/?search=${q}`);
-          if (r.ok) setWalletData(r.data);
           break;
         }
         case 'prizeconfig': {
@@ -492,7 +487,7 @@ export default function AdminConsole() {
       ) : (
         <AdminCard padded={false}>
           {picks.user_picks.slice(0, 6).map((p: any, i: number, arr: any[]) => (
-            <PickRow key={p.id ?? i} p={p} last={i === arr.length - 1} />
+            <PickRow key={p.pick_id ?? `${p.id}-${p.picked_number}-${i}`} p={p} last={i === arr.length - 1} />
           ))}
         </AdminCard>
       )}
@@ -601,7 +596,7 @@ export default function AdminConsole() {
               <>
                 <SectionLabel title={`Picked #${selectedNumber} · ${sel.users_count} user(s)`} />
                 <AdminCard padded={false}>
-                  {sel.users.map((u: any, i: number) => <PickRow key={u.id ?? i} p={u} last={i === sel.users.length - 1} />)}
+                  {sel.users.map((u: any, i: number) => <PickRow key={u.pick_id ?? `${u.id}-${u.picked_number}-${i}`} p={u} last={i === sel.users.length - 1} />)}
                 </AdminCard>
               </>
             ) : null}
@@ -611,7 +606,7 @@ export default function AdminConsole() {
               <AdminCard><EmptyState icon="locate-outline" title="No picks on this day" /></AdminCard>
             ) : (
               <AdminCard padded={false}>
-                {picks.user_picks.map((p: any, i: number) => <PickRow key={p.id ?? i} p={p} last={i === picks.user_picks.length - 1} />)}
+                {picks.user_picks.map((p: any, i: number) => <PickRow key={p.pick_id ?? `${p.id}-${p.picked_number}-${i}`} p={p} last={i === picks.user_picks.length - 1} />)}
               </AdminCard>
             )}
           </>
@@ -706,44 +701,6 @@ export default function AdminConsole() {
     </>
   );
 
-  const renderWallets = () => (
-    <>
-      <AdminCard style={{ marginBottom: 12 }}>
-        <View style={styles.kvRow}>
-          <KeyValue label="Total in wallets" value={inr(walletData.total_wallet_amount, 2)} valueColor={A.greenDark} />
-          <KeyValue label="Users" value={String(walletData.total_users ?? (walletData.users || []).length)} />
-        </View>
-      </AdminCard>
-      <SearchBar value={search} onChangeText={setSearch} placeholder="Search by name, username or email" />
-      <View style={{ height: 12 }} />
-      {loading ? (
-        <SkeletonList />
-      ) : (walletData.users || []).length === 0 ? (
-        <AdminCard><EmptyState icon="wallet-outline" title="No users found" /></AdminCard>
-      ) : (
-        <AdminCard padded={false}>
-          {walletData.users.map((u: any, i: number) => (
-            <View key={u.id ?? i} style={[styles.walletRow, i < walletData.users.length - 1 && as.divider]}>
-              <View style={styles.walletTop}>
-                <Initials name={u.first_name || u.username} size={40} tone="info" />
-                <View style={{ flex: 1 }}>
-                  <Text style={as.name} numberOfLines={1}>{u.first_name || u.username}</Text>
-                  <Text style={as.meta} numberOfLines={1}>@{u.username}{u.email ? ` · ${u.email}` : ''}</Text>
-                </View>
-                <Text style={[as.amount, { color: A.greenDark }]}>{inr(u.wallet_balance, 2)}</Text>
-              </View>
-              <View style={styles.walletStats}>
-                <MiniStat label="Earned" value={inr(u.total_earnings)} />
-                <MiniStat label="Withdrawn" value={inr(u.total_withdrawn)} />
-                <MiniStat label="Referrals" value={String(u.referral_count ?? 0)} />
-              </View>
-            </View>
-          ))}
-        </AdminCard>
-      )}
-    </>
-  );
-
   const renderPrize = () => (
     <AdminCard>
       <CardHeader icon="gift-outline" tone="success" title="Today’s prize pool" subtitle="Shared equally between today’s winners" />
@@ -796,7 +753,7 @@ export default function AdminConsole() {
       case 'dailywinners': return <WinnersSection api={api} onChanged={fetchBasics} />;
       case 'luckynumbers': return renderHistory();
       case 'paymentrequests': return renderPayments();
-      case 'userwallets': return renderWallets();
+      case 'userwallets': return <WalletsSection api={api} onChanged={fetchBasics} />;
       case 'prizeconfig': return renderPrize();
       case 'users': return <UsersSection api={api} onChanged={fetchBasics} />;
       case 'admins': return <AdminsSection api={api} />;
@@ -1015,15 +972,6 @@ function PickRow({ p, last }: { p: any; last?: boolean }) {
   );
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.mini}>
-      <Text style={styles.miniLabel}>{label}</Text>
-      <Text style={styles.miniValue} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
 // ─── styles ───────────────────────────────────────────────
 const styles = StyleSheet.create({
   exportRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
@@ -1111,12 +1059,6 @@ const styles = StyleSheet.create({
   upiLink: { color: A.indigo, fontSize: 14, fontWeight: '800', marginTop: 2 },
   payActions: { flexDirection: 'row', gap: 8, marginTop: 14 },
 
-  walletRow: { paddingVertical: 13, paddingHorizontal: 16 },
-  walletTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  walletStats: { flexDirection: 'row', gap: 8, marginTop: 10, marginLeft: 52 },
-  mini: { flex: 1, backgroundColor: A.soft, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 9 },
-  miniLabel: { color: A.muted, fontSize: 10.5, fontWeight: '700', textTransform: 'uppercase' },
-  miniValue: { color: A.title, fontSize: 13, fontWeight: '800', marginTop: 1 },
 
   moneyInputWrap: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 14, backgroundColor: A.soft, borderWidth: 1, borderColor: A.border, marginBottom: 10 },
   rupee: { color: A.muted, fontSize: 24, fontWeight: '800', marginRight: 6 },

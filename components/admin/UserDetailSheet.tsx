@@ -158,6 +158,11 @@ export default function UserDetailSheet({ visible, userId, onClose, api, onChang
           <View style={{ flex: 1 }}>
             <Text style={styles.heroName} numberOfLines={1}>{name}</Text>
             <Text style={styles.heroUser} numberOfLines={1}>@{user.username}</Text>
+            {user.location?.label ? (
+              <Text style={styles.heroPlace} numberOfLines={1}>
+                {flag(user.location.country_code)} {[user.location.city, user.location.region].filter(Boolean).join(', ') || user.location.country}
+              </Text>
+            ) : null}
             <View style={styles.heroBadges}>
               {user.is_superuser ? <HeroBadge label="Super admin" /> : user.is_staff ? <HeroBadge label="Staff" /> : null}
               <HeroBadge label={user.is_active ? 'Active' : 'Blocked'} dot={user.is_active ? '#2DCE89' : '#F5365C'} />
@@ -220,6 +225,9 @@ export default function UserDetailSheet({ visible, userId, onClose, api, onChang
               <InfoRow icon="calendar-outline" label="Joined" value={user.date_joined} />
               <InfoRow icon="time-outline" label="Last login" value={timeAgo(user.last_login)} last />
             </AdminCard>
+
+            <Text style={styles.group}>LOCATION</Text>
+            <LocationCard loc={user.location} />
 
             <Text style={styles.group}>MONEY</Text>
             <AdminCard padded={false}>
@@ -334,6 +342,60 @@ function Action({ icon, label, tone, onPress, busy, disabled }: { icon: string; 
   );
 }
 
+/** 'IN' -> 🇮🇳 */
+function flag(code?: string) {
+  if (!code || code.length !== 2) return '📍';
+  return String.fromCodePoint(...code.toUpperCase().split('').map((c) => 127397 + c.charCodeAt(0)));
+}
+
+function LocationCard({ loc }: { loc: any }) {
+  if (!loc?.label) {
+    return (
+      <AdminCard>
+        <View style={styles.locEmpty}>
+          <IconShapeView icon="location-outline" tone="default" size={38} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.infoValue}>Location not known yet</Text>
+            <Text style={styles.locHint}>Filled in when the user signs in or opens the app (city from their network), or from their phone if they allow location.</Text>
+          </View>
+        </View>
+      </AdminCard>
+    );
+  }
+  const sources = [
+    loc.gps ? { key: 'gps', icon: 'navigate', title: 'Phone location', ...loc.gps } : null,
+    loc.ip ? { key: 'ip', icon: 'globe-outline', title: `Network (IP ${loc.ip.ip})`, ...loc.ip } : null,
+  ].filter(Boolean) as any[];
+  return (
+    <AdminCard padded={false}>
+      <LinearGradient colors={['#EEF2FF', '#F7FAFC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.locHero}>
+        <Text style={styles.locFlag}>{flag(loc.country_code)}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.locCity} numberOfLines={1}>{loc.city || loc.region || loc.country}</Text>
+          <Text style={styles.locRest} numberOfLines={2}>{[loc.city ? loc.region : '', loc.country].filter(Boolean).join(', ')}</Text>
+        </View>
+        <Badge label={loc.source === 'gps' ? 'Phone GPS' : 'From IP'} tone={loc.source === 'gps' ? 'success' : 'info'} icon={loc.source === 'gps' ? 'navigate' : 'globe-outline'} />
+      </LinearGradient>
+      {loc.mismatch ? (
+        <View style={styles.locWarn}>
+          <Ionicons name="warning" size={15} color="#C2410C" />
+          <Text style={styles.locWarnText}>Phone and network are in different countries. The user may be using a VPN or proxy.</Text>
+        </View>
+      ) : null}
+      {sources.map((s, i) => (
+        <View key={s.key} style={[styles.infoRow, i < sources.length - 1 && styles.divider]}>
+          <IconShapeView icon={s.icon} tone={s.key === 'gps' ? 'success' : 'info'} size={34} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.infoLabel}>{s.title}</Text>
+            <Text style={styles.infoValue} numberOfLines={2} selectable>{s.label}</Text>
+          </View>
+          <Text style={styles.locAgo}>{timeAgo(s.updated_at)}</Text>
+        </View>
+      ))}
+    </AdminCard>
+  );
+}
+
 function InfoRow({ icon, label, value, onCopy, last, chevron }: { icon: string; label: string; value: string; onCopy?: () => void; last?: boolean; chevron?: boolean }) {
   return (
     <View style={[styles.infoRow, !last && styles.divider]}>
@@ -352,6 +414,16 @@ function InfoRow({ icon, label, value, onCopy, last, chevron }: { icon: string; 
 }
 
 const styles = StyleSheet.create({
+  heroPlace: { color: 'rgba(255,255,255,0.92)', fontSize: 12.5, fontWeight: '700', marginTop: 3 },
+  locEmpty: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  locHint: { color: A.muted, fontSize: 12, marginTop: 2, lineHeight: 17 },
+  locHero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomWidth: 1, borderBottomColor: A.divider },
+  locFlag: { fontSize: 34 },
+  locCity: { color: A.title, fontSize: 18, fontWeight: '900' },
+  locRest: { color: A.text, fontSize: 13, fontWeight: '600', marginTop: 1 },
+  locWarn: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginHorizontal: 14, marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: 'rgba(251,99,64,0.1)' },
+  locWarnText: { flex: 1, color: '#C2410C', fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  locAgo: { color: A.muted, fontSize: 11.5, fontWeight: '700' },
   blockedNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: 'rgba(245,54,92,0.08)', borderWidth: 1, borderColor: 'rgba(245,54,92,0.2)' },
   blockedText: { flex: 1, color: '#B42340', fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
   hero: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 20, overflow: 'hidden' },

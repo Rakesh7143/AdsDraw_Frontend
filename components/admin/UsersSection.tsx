@@ -118,6 +118,9 @@ export default function UsersSection({ api, onChanged }: { api: AdminApi; onChan
                     <View style={styles.pill}><Ionicons name="wallet-outline" size={11} color={A.greenDark} /><Text style={[styles.pillText, { color: A.greenDark }]}>{inr(u.wallet_balance)}</Text></View>
                     <View style={styles.pill}><Ionicons name="people-outline" size={11} color={A.indigo} /><Text style={[styles.pillText, { color: A.indigo }]}>{u.referral_count ?? 0}</Text></View>
                     <View style={styles.pill}><Ionicons name="calendar-outline" size={11} color={A.muted} /><Text style={styles.pillText}>{u.date_joined}</Text></View>
+                    {u.location_short ? (
+                      <View style={styles.pill}><Ionicons name="location-outline" size={11} color={A.orange} /><Text style={[styles.pillText, { color: A.text }]} numberOfLines={1}>{u.location_short}</Text></View>
+                    ) : null}
                   </View>
                 </View>
                 <Feather name="chevron-right" size={18} color="#CAD1D7" />

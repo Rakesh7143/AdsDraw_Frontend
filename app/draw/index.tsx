@@ -149,6 +149,11 @@ export default function PickNumberScreen() {
 
   // ============ NUMBER SELECTION (UNCHANGED) ============
   const handleSelectNumber = (num: number) => {
+    // Extra picks are for different numbers: the same number twice adds no chance of winning.
+    if (submittedNumbers.includes(num)) {
+      Alert.alert('Already picked', `You already picked #${num} today. Choose a different number.`);
+      return;
+    }
     if (picksUsed >= allowedPicks || !canPick) {
       Alert.alert('Cannot select',
         picksUsed >= allowedPicks ? 'You have used all your picks for today.' : 'Please watch 2 ads first.');
@@ -162,8 +167,10 @@ export default function PickNumberScreen() {
       Alert.alert('Cannot pick', 'Please watch ads first or you have used all your picks.');
       return;
     }
-    const random = Math.floor(Math.random() * TOTAL_NUMBERS) + 1;
-    setSelectedNumber(random);
+    // only numbers not already picked today
+    const free = Array.from({ length: TOTAL_NUMBERS }, (_, k) => k + 1).filter((n) => !submittedNumbers.includes(n));
+    if (!free.length) return;
+    setSelectedNumber(free[Math.floor(Math.random() * free.length)]);
   };
 
   // ============ SUBMIT (UNCHANGED) ============
@@ -224,7 +231,7 @@ export default function PickNumberScreen() {
             handleSelectNumber(i);
             animatePress();
           }}
-          disabled={isDisabled || (!canPick && picksUsed >= allowedPicks) || submitting}
+          disabled={(!isTodayPick && isDisabled) || (!isTodayPick && !canPick && picksUsed >= allowedPicks) || submitting}
           style={[
             styles.tile,
             {

@@ -41,6 +41,7 @@ const AdHelper: any = null;
 
 import { ADMOB_REWARDED_ID, BASE_URL, WEBSITE_URL } from '@/constants/config';
 import AppBackground from '@/components/ui/AppBackground';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppLogo, { LogoImage } from '@/components/ui/AppLogo';
 import Avatar from '@/components/ui/Avatar';
 import { AdminConsoleChip } from '@/components/ui/ConsoleSwitch';
@@ -57,6 +58,7 @@ import { AppIconTile, ProgressRing, SectionLabel, Widget, WIDGET_GAP, WIDGET_PAD
 import * as Clipboard from 'expo-clipboard';
 import { friendlyError, statusMessage } from '@/utils/friendlyError';
 import { resetToLogin } from '@/utils/navigation';
+import { shareLocationIfAllowed } from '@/utils/location';
 import TokenStorage from '@/utils/token';
 
 // dev only — switch to your real unit before production (use __DEV__ check)
@@ -85,6 +87,7 @@ const T = {
 };
 
 export default function DashboardScreen() {
+    const insets = useSafeAreaInsets();
     // ─── ADMOB REWARDED AD ─────────────────────────────────────────────────────
     const rewardedAdRef = useRef<RewardedAd | null>(null);
     const [adReady, setAdReady] = useState(false);
@@ -107,6 +110,11 @@ export default function DashboardScreen() {
     useEffect(() => {
         const t = setInterval(() => setNow(new Date()), 1000);
         return () => clearInterval(t);
+    }, []);
+    // City / state for account security: asks once (with an explanation), then refreshes quietly.
+    useEffect(() => {
+        const t = setTimeout(() => { shareLocationIfAllowed(); }, 4000);
+        return () => clearTimeout(t);
     }, []);
     useEffect(() => {
         getAppConfig(true).then((c) => {
@@ -144,6 +152,9 @@ export default function DashboardScreen() {
     const [extraPicksRemaining, setExtraPicksRemaining] = useState(0);
     const [extraAdsRequired, setExtraAdsRequired] = useState(0);
     const [extraAdsWatched, setExtraAdsWatched] = useState(0);
+    // each extra pick unlocks after its own ads: how many are usable now, and ads to the next one
+    const [extraReady, setExtraReady] = useState(0);
+    const [extraAdsToNext, setExtraAdsToNext] = useState(0);
 
     const [dashboardLoading, setDashboardLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -414,6 +425,8 @@ export default function DashboardScreen() {
                 setExtraPicksRemaining(result.extra_picks_remaining || 0);
                 setExtraAdsRequired(result.extra_ads_required || 0);
                 setExtraAdsWatched(result.extra_ads_watched || 0);
+                setExtraReady(result.extra_ready_picks || 0);
+                setExtraAdsToNext(result.extra_ads_to_next || 0);
                 setStreak(result.streak_days);
                 Alert.alert("Success! 🎉", `${result.message}\n\nAds watched: ${result.ads_watched_today}/${dailyLimit}\nStreak: ${result.streak_days} days`, [
                     { text: "Pick Number", onPress: () => router.push("/draw") },
@@ -537,6 +550,8 @@ export default function DashboardScreen() {
             setExtraPicksRemaining(data.extra_picks_remaining || 0);
             setExtraAdsRequired(data.extra_ads_required || 0);
             setExtraAdsWatched(data.extra_ads_watched || 0);
+            setExtraReady(data.extra_ready_picks || 0);
+            setExtraAdsToNext(data.extra_ads_to_next || 0);
             setCanWatchAd(data.can_watch_ad);
 
             if (data.can_watch_ad) {
@@ -776,12 +791,21 @@ export default function DashboardScreen() {
                         </WidgetRow>
 
                         {extraPicksRemaining > 0 && (
-                            <Widget size="medium" fill="night" style={{ minHeight: 0, marginBottom: WIDGET_GAP }} onPress={() => setSpinModalVisible(true)}>
+                            <Widget size="medium" fill="night" style={{ minHeight: 0, marginBottom: WIDGET_GAP }}
+                                onPress={() => (extraReady > 0 ? router.push("/draw") : setSpinModalVisible(true))}>
                                 <View style={s.inlineRow}>
                                     <MaterialCommunityIcons name="gift" size={26} color="#fff" />
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.bannerTitle}>{extraPicksRemaining} extra picks unlocked!</Text>
-                                        <Text style={s.bannerSub}>Ad progress {extraAdsWatched}/{extraAdsRequired}</Text>
+                                        <Text style={s.bannerTitle}>
+                                            {extraReady > 0
+                                                ? `${extraReady} extra pick${extraReady === 1 ? "" : "s"} ready to use!`
+                                                : `${extraPicksRemaining} extra pick${extraPicksRemaining === 1 ? "" : "s"} to unlock`}
+                                        </Text>
+                                        <Text style={s.bannerSub}>
+                                            {extraAdsToNext > 0
+                                                ? `Watch ${extraAdsToNext} more ad${extraAdsToNext === 1 ? "" : "s"} to unlock the next one · ${extraAdsWatched}/${extraAdsRequired}`
+                                                : "Tap to pick your numbers"}
+                                        </Text>
                                     </View>
                                     <Feather name="chevron-right" size={20} color="#fff" />
                                 </View>
@@ -1136,9 +1160,10 @@ export default function DashboardScreen() {
                 </View>
             </Modal>
 
-            {/* ── SIDEBAR DRAWER ── */}
-            {sidebarVisible && (
-                <>
+            {/* ── SIDEBAR DRAWER ──
+                In a full-screen Modal so it sits above the floating tab bar (which used to cover
+                Sign Out) and the system bars; the menu scrolls on short phones. */}
+            <Modal visible={sidebarVisible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSidebar}>
                     <Animated.View
                         style={[s.sidebarOverlay, { opacity: overlayAnim }]}
                         pointerEvents="auto"
@@ -1147,7 +1172,7 @@ export default function DashboardScreen() {
                     </Animated.View>
 
                     <Animated.View style={[s.sidebar, { transform: [{ translateX: sidebarAnim }] }]}>
-                        <LinearGradient colors={[T.greenDim, "transparent"]} style={s.sidebarHeader}>
+                        <LinearGradient colors={[T.greenDim, "transparent"]} style={[s.sidebarHeader, { paddingTop: insets.top + 18 }]}>
                             <View style={s.sidebarUserRow}>
                                 <Avatar uri={profilePic} name={userName} size={50} />
                                 <View style={{ flex: 1 }}>
@@ -1167,7 +1192,7 @@ export default function DashboardScreen() {
                             </View>
                         </LinearGradient>
 
-                        <View style={s.sidebarNav}>
+                        <ScrollView style={s.flex1} contentContainerStyle={s.sidebarNav} showsVerticalScrollIndicator={false}>
                             <Text style={s.sidebarNavTitle}>Navigation</Text>
                             {[
                                 { icon: "view-dashboard-outline", label: "Dashboard", route: null, lib: "mci" },
@@ -1200,10 +1225,10 @@ export default function DashboardScreen() {
                                     {item.route !== null && <Feather name="chevron-right" size={14} color={T.textMuted} />}
                                 </TouchableOpacity>
                             ))}
-                        </View>
+                        </ScrollView>
 
                         <TouchableOpacity
-                            style={s.sidebarLogout}
+                            style={[s.sidebarLogout, { marginBottom: insets.bottom + 16 }]}
                             onPress={async () => {
                                 closeSidebar();
                                 await AuthService.logout();
@@ -1214,8 +1239,7 @@ export default function DashboardScreen() {
                             <Text style={s.sidebarLogoutText}>Sign Out</Text>
                         </TouchableOpacity>
                     </Animated.View>
-                </>
-            )}
+            </Modal>
         </AppBackground>
     );
 }
@@ -1744,7 +1768,7 @@ const s = StyleSheet.create({
     },
     sidebarWalletText: { fontSize: 12, fontWeight: '700', color: T.white },
     sidebarWalletDivider: { width: 1, height: 14, backgroundColor: T.divider, marginHorizontal: 4 },
-    sidebarNav: { paddingHorizontal: 16, paddingTop: 14, flex: 1 },
+    sidebarNav: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
     sidebarNavTitle: {
         fontSize: 10, fontWeight: '800', color: T.textMuted,
         textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8,
@@ -1757,7 +1781,7 @@ const s = StyleSheet.create({
     sidebarNavLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: T.textSec },
     sidebarLogout: {
         flexDirection: 'row', alignItems: 'center', gap: 10,
-        marginHorizontal: 16, marginBottom: 40,
+        marginHorizontal: 16, marginTop: 8,
         paddingVertical: 14, paddingHorizontal: 16,
         backgroundColor: "rgba(255,92,92,0.08)",
         borderRadius: 14, borderWidth: 1, borderColor: T.red + "25",
