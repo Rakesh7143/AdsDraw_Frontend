@@ -769,6 +769,18 @@ const en = {
   'a11y.changePhoto': 'Change profile photo',
   'a11y.goBack': 'Go back',
   'brand.taglineShort': 'No deposit · Free daily number pick',
+  'fair.s3TitleTier': 'Top 10 winners get the biggest share',
+  'fair.s3TextTier': 'Everyone who picked the lucky number wins. Winners are ranked by who picked it first, and {pct}% of the day’s prize pool is shared like this:',
+  'fair.rank': '#{n}',
+  'fair.rankFirst': '1st',
+  'fair.rankSecond': '2nd',
+  'fair.rankThird': '3rd',
+  'fair.restRow': '11th onwards',
+  'fair.restShare': 'share {pct}% equally',
+  'fair.fewNote': '10 or fewer winners? The same ratio covers the whole pool, so 1 winner takes 100%. If nobody picked the lucky number, no prize is paid that day.',
+  'fair.pickEarly': 'Tip: pick early — an earlier pick means a higher rank if you win.',
+  'win.credited': ' credited',
+  'win.rankA11y': 'Rank {n}',
 };
 
 export type TKey = keyof typeof en;

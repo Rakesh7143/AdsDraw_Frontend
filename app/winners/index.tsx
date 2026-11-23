@@ -290,6 +290,12 @@ export default function WinnersScreen() {
                   {!generated && winner.credited && (
                     <View style={styles.creditedDot} />
                   )}
+                  {!generated && winner.rank ? (
+                    <View style={[styles.rankBadge, winner.rank <= 3 && { backgroundColor: ['#F5A524', '#9AA6B8', '#C97A3D'][winner.rank - 1] }]}
+                      accessibilityLabel={t('win.rankA11y', { n: winner.rank })}>
+                      <Text style={styles.rankBadgeText}>{winner.rank}</Text>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.winnerInfo}>
@@ -299,7 +305,7 @@ export default function WinnersScreen() {
                   <Text style={styles.winnerDetail} numberOfLines={1}>
                     {generated
                       ? `#${data.winning_number} • ₹${Number(winner.prize_amount).toFixed(2)} `
-                      : `#${data.winning_number} • ₹${Number(winner.prize_amount).toFixed(2)}${winner.credited ? ' credited' : ''}`}
+                      : `#${data.winning_number} • ₹${Number(winner.prize_amount).toFixed(2)}${winner.credited ? t('win.credited') : ''}`}
                   </Text>
                 </View>
 
@@ -338,6 +344,11 @@ export default function WinnersScreen() {
 
 // ─── STYLES ────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  rankBadge: {
+    position: 'absolute', top: -4, left: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#5E72E4', borderWidth: 2, borderColor: '#FFFFFF',
+  },
+  rankBadgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '900' },
   container: { flex: 1, backgroundColor: "transparent" },
   content: { paddingBottom: TAB_BAR_SPACE },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },

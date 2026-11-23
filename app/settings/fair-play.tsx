@@ -13,7 +13,8 @@ import ApiService from '@/utils/api';
 import { AppConfig, getAppConfig, pickCloseTime } from '@/utils/appConfig';
 import { useTimeFormat } from '@/utils/timeFormat';
 
-import { localeOf, useT } from '@/i18n';
+import { localeOf, type TKey, useT } from '@/i18n';
+import { LinearGradient } from 'expo-linear-gradient';
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export default function FairPlayScreen() {
@@ -48,8 +49,10 @@ export default function FairPlayScreen() {
               <Step n={2} tone="info" icon="megaphone-outline" title={t('fair.s2Title')}
                 chip={resultAt ? t('fair.resultsAt', { time: resultAt }) : undefined}
                 text={t('fair.s2Text')} />
-              <Step n={3} tone="success" icon="people-outline" title={t('fair.s3Title')}
-                text={t('fair.s3Text', { pct: r.winner_share_percent })} />
+              <Step n={3} tone="success" icon="podium-outline" title={t('fair.s3TitleTier')}
+                text={t('fair.s3TextTier', { pct: r.winner_share_percent })}>
+                <PrizeSplit tiers={r.prize_tiers ?? { top: [25, 20, 15, 10, 8, 7, 5, 2, 2, 2], rest_percent: 4 }} />
+              </Step>
               <Step n={4} tone="warning" icon="wallet-outline" title={t('fair.s4Title')}
                 text={t('fair.s4Text', { min: Number(r.min_withdrawal).toFixed(0), hours: cfg?.support.payout_sla_hours ?? 24 })} />
               <Step n={5} tone="danger" icon="lock-closed-outline" title={t('fair.s5Title')} last
@@ -91,7 +94,7 @@ export default function FairPlayScreen() {
   );
 }
 
-function Step({ n, tone, icon, title, text, chip, last }: { n: number; tone: IconTone; icon: string; title: string; text: string; chip?: string; last?: boolean }) {
+function Step({ n, tone, icon, title, text, chip, last, children }: { n: number; tone: IconTone; icon: string; title: string; text: string; chip?: string; last?: boolean; children?: React.ReactNode }) {
   return (
     <View style={styles.step}>
       <View style={{ alignItems: 'center' }}>
@@ -110,12 +113,74 @@ function Step({ n, tone, icon, title, text, chip, last }: { n: number; tone: Ico
           </View>
         ) : null}
         <Text style={styles.stepText}>{text}</Text>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+const MEDALS: Record<number, { bg: [string, string]; fg: string; label: TKey }> = {
+  1: { bg: ['#FFE27A', '#F5A524'], fg: '#5A3A00', label: 'fair.rankFirst' },
+  2: { bg: ['#F1F4F8', '#B8C2CF'], fg: '#2E3A4D', label: 'fair.rankSecond' },
+  3: { bg: ['#F6C49A', '#C97A3D'], fg: '#4A2507', label: 'fair.rankThird' },
+};
+
+/** Visual table of the tiered split: medals for 1-3, a bar per rank, then "11th onwards". */
+function PrizeSplit({ tiers }: { tiers: { top: number[]; rest_percent: number } }) {
+  const { t } = useT();
+  const max = Math.max(...tiers.top, 1);
+  return (
+    <View style={styles.split}>
+      {tiers.top.map((pct, i) => {
+        const rank = i + 1;
+        const medal = MEDALS[rank];
+        return (
+          <View key={rank} style={styles.splitRow}>
+            {medal ? (
+              <LinearGradient colors={medal.bg} style={styles.medal}>
+                <Text style={[styles.medalText, { color: medal.fg }]}>{t(medal.label)}</Text>
+              </LinearGradient>
+            ) : (
+              <View style={[styles.medal, styles.rankPlain]}><Text style={styles.rankPlainText}>{t('fair.rank', { n: rank })}</Text></View>
+            )}
+            <View style={styles.splitTrack}>
+              <LinearGradient colors={rank <= 3 ? ['#2DCE89', '#1A8F63'] : ['#5E72E4', '#825EE4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                style={[styles.splitFill, { width: `${Math.max(8, (pct / max) * 100)}%` }]} />
+            </View>
+            <Text style={styles.splitPct}>{pct}%</Text>
+          </View>
+        );
+      })}
+      <View style={[styles.splitRow, styles.splitRest]}>
+        <View style={[styles.medal, styles.rankPlain, { width: 'auto', paddingHorizontal: 8 }]}><Text style={styles.rankPlainText}>{t('fair.restRow')}</Text></View>
+        <Text style={styles.restText}>{t('fair.restShare', { pct: tiers.rest_percent })}</Text>
+      </View>
+      <View style={styles.splitNote}>
+        <Ionicons name="information-circle-outline" size={16} color="#5E72E4" />
+        <Text style={styles.splitNoteText}>{t('fair.fewNote')}</Text>
+      </View>
+      <View style={[styles.splitNote, { backgroundColor: 'rgba(45,206,137,0.10)' }]}>
+        <Ionicons name="flash-outline" size={16} color="#1A8F63" />
+        <Text style={[styles.splitNoteText, { color: '#1A8F63', fontWeight: '700' }]}>{t('fair.pickEarly')}</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  split: { marginTop: 10, gap: 6 },
+  splitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  medal: { width: 44, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  medalText: { fontSize: 12, fontWeight: '900' },
+  rankPlain: { backgroundColor: Card.bgSoft, borderWidth: 1, borderColor: Card.border },
+  rankPlainText: { fontSize: 11.5, fontWeight: '800', color: Card.text },
+  splitTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#EEF1F6', overflow: 'hidden' },
+  splitFill: { height: '100%', borderRadius: 5 },
+  splitPct: { width: 40, textAlign: 'right', fontSize: 13.5, fontWeight: '900', color: Card.title },
+  splitRest: { marginTop: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: Card.divider },
+  restText: { flex: 1, fontSize: 13, fontWeight: '700', color: Card.title },
+  splitNote: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 10, borderRadius: 10, backgroundColor: 'rgba(94,114,228,0.07)', marginTop: 4 },
+  splitNoteText: { flex: 1, fontSize: 12.5, lineHeight: 18, color: Card.text },
   body: { paddingHorizontal: 18, width: '100%', maxWidth: 560, alignSelf: 'center' },
   step: { flexDirection: 'row', gap: 14 },
   stepIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

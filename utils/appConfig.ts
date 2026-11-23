@@ -25,6 +25,8 @@ export type AppConfig = {
     /** "HH:MM" when results are announced */
     result_time?: string;
     winner_share_percent: number;
+    /** tiered split by who picked first: % for ranks 1-10, rest_percent shared by the others */
+    prize_tiers?: { top: number[]; rest_percent: number };
     min_withdrawal: string;
     ads_for_daily_pick: number;
     referral: { signup_bonus: string; active_bonus: string; active_days: number; first_withdrawal_bonus: string };
